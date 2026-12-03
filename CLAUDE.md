@@ -18,7 +18,7 @@ Owner rule (3 Dec 2026): the two apps are COMPLETELY separate, with no crossover
 - One push updates both: the web site and the APK are built and published together by the same GitHub Actions run.
 
 ## Working agreements
-- Never push to GitHub without the owner's approval of the change first.
+- Changes go through a pull request. Owner rule (3 Dec 2026): Claude may test and then merge its OWN pull requests without asking first, and tells the owner afterwards. Still ask the owner first for anything that deletes saved user data or touches the signing key, secrets or appId.
 - Never commit the owner's personal collection data anywhere in the repo or the APK. Their data is loaded only by restoring their own backup file; keep the backup format (.sqlite/.json) restorable on both versions.
 - The owner's real data lives on their phone. Updates must never overwrite or reset existing user data (storage keys stay stable; the app only ever starts empty or from a restored backup).
 - The owner is not very familiar with GitHub: explain steps plainly and carefully.
