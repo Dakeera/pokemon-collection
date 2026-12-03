@@ -136,6 +136,7 @@ details.g{background:var(--card);border-radius:10px;padding:10px 12px;margin:8px
 </style></head><body>
 <div id="prog"></div><div id="stcover"></div><button id="totop" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ Top</button><div id="main">Loading…</div><nav id="nav"></nav>
 <div id="modal" class="modal"><div class="sheet"><button class="x" onclick="tryClose()">✕</button><div id="mbody"></div></div></div><div id="toast"></div>
+<script src="tcgdex.js"></script>
 <script src="sim.js"></script>
 <script src="features.js"></script>
 <script>
@@ -223,16 +224,16 @@ const sl=n=>{const c=noEmoji(n);if(!c||c==='—')return '—';const s=D.sleeves.
    A 429 often arrives without CORS headers, which the browser/WebView reports as a network error — so a network error while the phone says it is online is treated the same way.
    Lookups are cached on the device (see below; Scryfall asks apps to cache), so re-running a check doesn’t ask for the same thing twice.
    scry.st = last HTTP status (0 = no connection). */
-let scryQ=Promise.resolve(),last=0,lastH=0,scryPauseTo=0;const scryHeavy=p=>/\/cards\/(search|named|random|collection)/.test(p);
-function scryGap(p){const run=scryQ.then(async()=>{for(;;){const h=scryHeavy(p),w=Math.max(scryPauseTo-Date.now(),110-(Date.now()-last),h?550-(Date.now()-lastH):0);if(w<=0)break;await new Promise(r=>setTimeout(r,w))}last=Date.now();if(scryHeavy(p))lastH=last});scryQ=run.catch(()=>{});return run}
-function scryPause(){const was=scryPauseTo>Date.now();scryPauseTo=Date.now()+5000;if(!was&&typeof toast==='function')toast('Scryfall asked the app to slow down — pausing 5 seconds, then carrying on…')}
+let scryQ=Promise.resolve(),last=0,lastH=0,scryPauseTo=0;const scryHeavy=p=>false; /* Pokemon: requests go to TCGdex through tcgdex.js, which has its own limiter (tcgSlot) */
+function scryGap(p){const run=scryQ.then(async()=>{for(;;){const h=scryHeavy(p),w=Math.max(scryPauseTo-Date.now(),0);if(w<=0)break;await new Promise(r=>setTimeout(r,w))}last=Date.now();if(scryHeavy(p))lastH=last});scryQ=run.catch(()=>{});return run}
+function scryPause(){const was=scryPauseTo>Date.now();scryPauseTo=Date.now()+5000;if(!was&&typeof toast==='function')toast('The card database asked the app to slow down — pausing 5 seconds, then carrying on…')}
 /* local-first: name-only collection lookups (card data, legality, artwork, data check) come from the downloaded card database when it's on */
 async function scryFetch(p,opt){const url=p.startsWith('http')?p:'https://api.scryfall.com'+p;
   if(/\/cards\/collection$/.test(url)&&opt&&opt.method==='POST'&&typeof fxCdbCollect==='function'){let L=null;try{L=await fxCdbCollect(JSON.parse(opt.body).identifiers)}catch(e){}
     if(L){let data=L.found,nf=[];if(L.rest.length){const r=await scryFetchNet(p,{...opt,body:JSON.stringify({identifiers:L.rest})});if(!r)return null;if(!r.ok)return r;const j=await r.json();data=data.concat(j.data||[]);nf=j.not_found||[]}
       scry.st=200;return new Response(JSON.stringify({object:'list',not_found:nf,data}),{status:200,headers:{'Content-Type':'application/json'}})}}
   return scryFetchNet(p,opt)}
-async function scryFetchNet(p,opt){const url=p.startsWith('http')?p:'https://api.scryfall.com'+p;for(let t=0;;t++){await scryGap(p);let r;try{r=await fetch(url,opt||{headers:{Accept:'application/json'}})}catch(e){scry.st=0;if(navigator.onLine&&t<6){scryPause();continue}return null}
+async function scryFetchNet(p,opt){const url=p.startsWith('http')?p:'https://api.scryfall.com'+p;for(let t=0;;t++){await scryGap(p);let r;try{r=/^https:\/\/api\.scryfall\.com\//.test(url)?await tcgFetch(url,opt):await fetch(url,opt||{headers:{Accept:'application/json'}})}catch(e){scry.st=0;if(navigator.onLine&&t<6){scryPause();continue}return null}
   scry.st=r.status;if(r.status===429&&t<6){scryPause();continue}return r}}
 /* ---------- Scryfall cache on this device (IndexedDB “ptcg_scry”, never in backups or share files): every Scryfall lookup (GET) is kept per request for 7 days, up to 200 MB in total — the least recently used lookups are dropped first. A stale copy is still used when Scryfall can't be reached. Recent lookups are also kept in memory. ---------- */
 const SCRY_MAX=200*1024*1024,SCRY_TTL=7*864e5,SCRYC=new Map();let scryDbP=null,SCRYTRIM=false;
@@ -332,7 +333,7 @@ document.addEventListener('click',e=>{const t=e.target;let b;
   if(b=t.closest('[data-card]'))return showCard(b.dataset.card);if(b=t.closest('[data-dcd]'))return dcDetail(+b.dataset.dcd);if(t.id==='modal')tryClose()});
 
 /* ---------- collection ---------- */
-const tile=(c,badge='',ctl='')=>`<div class="tile" data-card="${esc(c.name)}"><div class="art${fxHasFoil(c)?' foil':''}">${fxHasFoil(c)?'<span class="foiltag">✦ FOIL</span>':''}${imgTag(c.name)||`${fxPh(c)}`}${(s=>s==='all'?'<span class="vf" title="Artwork verified for every copy">✓</span>':s==='some'?'<span class="vf sv" title="Artwork verified for some copies">✓</span>':'')(fxVerState(c))}${c.custom?'<span class="cst">CUSTOM</span>':''}${badge?`<span class="badge">${badge}</span>`:''}</div><div class="nm">${esc(c.name)}</div>${ctl}</div>`;
+const tile=(c,badge='',ctl='')=>`<div class="tile" data-card="${esc(c.name)}"><div class="art${fxHasFoil(c)?' foil':''}">${fxHasFoil(c)?'<span class="foiltag">✦ HOLO</span>':''}${imgTag(c.name)||`${fxPh(c)}`}${(s=>s==='all'?'<span class="vf" title="Artwork verified for every copy">✓</span>':s==='some'?'<span class="vf sv" title="Artwork verified for some copies">✓</span>':'')(fxVerState(c))}${c.custom?'<span class="cst">CUSTOM</span>':''}${badge?`<span class="badge">${badge}</span>`:''}</div><div class="nm">${esc(c.name)}</div>${ctl}</div>`;
 function vCollection(m){
   const tot=sum(D.cards),toks=sum(D.cards.filter(c=>c.type==='Token')),val=sum(D.cards,fxVal),nf=(V.type?1:0)+(V.color?1:0)+(fxSortKey()?1:0);
   m.innerHTML=`${D.owner&&!RO?`<h2 style="margin:0 0 4px">${esc(D.owner)}</h2>`:''}<div class="statline"><span><b>${tot}</b> cards</span><span><b>${D.cards.length}</b> titles</span>${toks?`<span><b>${toks}</b> tokens</span>`:''}${val?`<span title="Estimated from Scryfall market prices — only cards with verified artwork are counted"><b>${fxMoney(val)}</b> est. value</span>`:''}</div>
@@ -406,7 +407,7 @@ async function qtyFins(e,src){const fm=finMapOf(e),own=Object.keys(fm).filter(k=
   openM(`<h3>Add one copy of ${esc(e.name)}</h3><p class="mut">Pulled from: <b>${esc(src)}</b></p><p class="mut">Checking which finishes this card comes in…</p>`);
   let pr=null;try{pr=typeof fxPrintsAll==='function'?await fxPrintsAll(e.name):null}catch(x){}
   if(!$('#modal').classList.contains('open'))return null;
-  const all=['Normal','Foil','Etched Foil'];if(!pr||!pr.length)return {fins:all.filter(k=>k!=='Etched Foil'||own.includes(k)).concat(own.filter(k=>!all.includes(k))),note:'Couldn’t check the printings right now (offline?) — every finish is shown.'};
+  const all=['Normal','Holo','Reverse Holo'];if(!pr||!pr.length)return {fins:all.concat(own.filter(k=>!all.includes(k))),note:'Couldn’t check the printings right now (offline?) — every finish is shown.'};
   let pp=typeof fxPaper==='function'?fxPaper(pr):pr;if(!pp.length)pp=pr;let note='Finishes this card was printed in.';
   try{const S=await fxSets();const set=S&&fxSetIn(src,S);if(set){let c=pp.filter(p=>p.set===set.c);if(c.length>1&&/booster|bundle|prerelease|pack/i.test(src)){const b=c.filter(p=>p.booster);if(b.length)c=b}if(c.length>1&&(set.t==='commander'||fxIsCmdSrc(src))){const b=c.filter(fxPreconPrint);if(b.length)c=b}if(c.length){pp=c;note=`Finishes printed in ${set.n}.`}}}catch(x){}
   const F=[];pp.forEach(p=>(p.finishes||['nonfoil']).forEach(f=>{const k=finMap[f]||f;if(!F.includes(k))F.push(k)}));F.sort((a,b)=>all.indexOf(a)-all.indexOf(b));return {fins:F.length?F:['Normal'],note}}
@@ -569,7 +570,7 @@ async function delDeck(i){const d=D.decks[i];if(!(await ask(`Delete ${d.name}? C
   const s=sleeveOf(d);if(s){s.deck='';s.inUse=0}D.decks.splice(i,1);V.deck=null;DRAFT=null;save();render()}
 
 /* ---------- add card (scan / search → verify → questions → confirm) ---------- */
-const finMap={nonfoil:'Normal',foil:'Foil',etched:'Etched Foil'};
+const finMap={nonfoil:'Normal',foil:'Holo',etched:'Reverse Holo'}; /* Pokemon: TCGdex variants normal/holo/reverse are carried as Scryfall-style finishes nonfoil/foil/etched (see tcgdex.js) */
 function vAdd(m){
   const photo=A.photo?`<img src="${A.photo}" style="max-height:160px;border-radius:10px;margin:8px 0">`:'';
   const retake=`<button onclick="fxCam(scanPhoto)">📷 Retake</button>`;

@@ -385,7 +385,7 @@ function fxRowsToItems(rows){if(!rows.length)return null;const hd=rows[0].map(h=
   Object.entries(FXCOL).forEach(([k,al])=>{for(const a of al){const i=hd.indexOf(a);if(i>=0&&!used.has(i)){col[k]=i;used.add(i);break}}});
   if(col.name==null)return null;
   return rows.slice(1).map(r=>{const g=k=>col[k]==null?'':String(r[col[k]]??'').trim();let setc=g('setc'),setn=g('setn');if(!setc&&setn&&/^[A-Za-z0-9]{2,6}$/.test(setn)){setc=setn;setn=''}
-    const f=g('foil').toLowerCase(),fin=/etch/.test(f)?'Etched Foil':(/^(foil|true|yes|y|1)$/.test(f)||(/foil/.test(f)&&!/non/.test(f)))?'Foil':'Normal';
+    const f=g('foil').toLowerCase(),fin=/etch|rev/.test(f)?'Reverse Holo':(/^(foil|holo|true|yes|y|1)$/.test(f)||(/foil|holo/.test(f)&&!/non/.test(f)))?'Holo':'Normal';
     return {name:g('name'),qty:Math.max(1,parseInt(g('qty'))||1),set:setc.toLowerCase(),setn,num:g('num'),fin,price:g('price'),src:g('src'),notes:g('notes'),sid:g('sid'),section:''}}).filter(x=>x.name)}
 function fxParseList(text){const out=[];let section='';
   String(text).split(/\r?\n/).forEach(l=>{l=l.trim();if(!l||/^(\/\/|#)/.test(l))return;
@@ -393,7 +393,7 @@ function fxParseList(text){const out=[];let section='';
     if(/^name\s+/i.test(l)&&!/^\d/.test(l))return;
     const m=l.match(/^(\d+)\s*x?\s+(.+)$/i);let qty=1,rest=l;if(m){qty=+m[1];rest=m[2]}
     rest=rest.replace(/\s+#!?\S.*$/,'').replace(/\s+\^.*$/,'');let fin='Normal';
-    if(/\*F\*|\(foil\)/i.test(rest)){fin='Foil';rest=rest.replace(/\*F\*|\(foil\)/ig,'')}if(/\*E\*/i.test(rest)){fin='Etched Foil';rest=rest.replace(/\*E\*/ig,'')}
+    if(/\*F\*|\(foil\)/i.test(rest)){fin='Holo';rest=rest.replace(/\*F\*|\(foil\)/ig,'')}if(/\*E\*/i.test(rest)){fin='Reverse Holo';rest=rest.replace(/\*E\*/ig,'')}
     rest=rest.trim();let set='',num='';const p=rest.match(/^(.*?)\s+[\(\[]([A-Za-z0-9]{2,6})[\)\]](?:\s+([A-Za-z0-9\-★]+))?$/);if(p){rest=p[1];set=p[2].toLowerCase();num=p[3]||''}
     rest=rest.trim();if(rest)out.push({name:rest,qty,set,setn:'',num,fin,price:'',src:'',notes:'',sid:'',section})});return out}
 function fxParseAny(text){const rows=fxCSV(text),first=(rows[0]||[]).map(h=>String(h).trim().toLowerCase());
@@ -507,7 +507,7 @@ function fxImportView(){
   <div class="row"><label class="btn pri">📄 Choose a file (CSV, text or Excel)<input type="file" accept=".csv,.tsv,.txt,.xlsx,.xls,text/*" hidden onchange="fxImpFile(this.files[0]);this.value=''"></label></div>
   <div class="f"><label>…or paste a list (one card per line)</label><textarea rows="5" placeholder="4 Lightning Bolt&#10;1 Sol Ring (C21) 263&#10;2x Llanowar Elves *F*" oninput="IMP.text=this.value">${esc(IMP.text)}</textarea></div><div class="row"><button onclick="fxImpText()">Read pasted list</button></div>
   <details class="g"><summary>📝 Template and guide for building your own file</summary><p class="mut">Download the template, fill in one card per row in Excel or Google Sheets, save it as CSV, then choose it above. Only the card name is required; set code + collector number pick the exact artwork.</p><div class="row"><button onclick="fxTemplate()">⬇ CSV template</button><button onclick="fxGuide()">⬇ Guide (text file)</button></div>
-  ${tbl(['Column','What goes in it'],[['Name','Card name (required)'],['Quantity','Copies — blank means 1'],['Set code','3–5 letters at the bottom-left of the card, e.g. M11'],['Collector number','The number next to the set code'],['Finish','Normal, Foil or Etched Foil'],['Price / Notes','Optional']])}</details>
+  ${tbl(['Column','What goes in it'],[['Name','Card name (required)'],['Quantity','Copies — blank means 1'],['Set code','3–5 letters at the bottom-left of the card, e.g. M11'],['Collector number','The number next to the set code'],['Finish','Normal, Holo or Reverse Holo'],['Price / Notes','Optional']])}</details>
   <details class="g"><summary>🌐 Import from another website or app</summary><p class="mut">These let you build a collection (several by scanning with your camera) and export it as a CSV file. Export there, then use “Choose a file” above — the columns are recognised automatically.</p><ul style="padding-left:18px;margin:6px 0">
   ${site('Moxfield','https://moxfield.com','collection and decks; export the collection as CSV')}${site('Archidekt','https://archidekt.com','collection and decks; CSV export')}${site('ManaBox','https://manabox.app','phone app with a fast card scanner; Collection → top-right menu → export CSV')}${site('Deckbox','https://deckbox.org','inventory export as CSV')}${site('MTGGoldfish','https://www.mtggoldfish.com','collection export as CSV')}</ul><p class="mut" style="font-size:12px">Other scanner apps (Delver Lens, Dragon Shield, TCGplayer) also export CSV files with a card-name column, which is all this import needs. Their menus change over time, so look for “Export” or “Download CSV”.</p></details>
   <h3>Import a deck list</h3><p class="mut">Paste a deck exported as text from Moxfield, Archidekt, MTG Arena or most deck sites (lines like “1 Sol Ring”). A line that says “Commander” before a card marks the commander; sideboard and maybeboard sections are skipped.</p>
@@ -668,7 +668,7 @@ async function fxSimAsk(id){const s=simGet(id);if(!s)return;if(!(await ask(s.not
 
 /* ---------- card prices (Scryfall, USD) and collection sorting ---------- */
 const fxMoney=v=>'$'+(Math.round(v*100)/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
-const fxUnit=c=>{const p=(c&&c.price)||{},n=+p.n||0,f=+p.f||n,e=+p.e||f;return {Normal:n||f||e,Foil:f||n,'Etched Foil':e||n}};
+const fxUnit=c=>{const p=(c&&c.price)||{},n=+p.n||0,f=+p.f||n,e=+p.e||f;return {Normal:n||f||e,Holo:f||n,'Reverse Holo':e||n}};
 /* Per-copy value: each copy is priced by its own verified printing (copies 2+ in c.cps carry their own Scryfall price); copies without their own printing use the card's price. Finishes are handed out to the copies in order (Normal first, then Foil, …). */
 function fxCopyVals(c){if(!c)return [];const fm=finMapOf(c),fins=[];Object.keys(fm).forEach(k=>{for(let i=0;i<(fm[k]||0);i++)fins.push(k)});const out=[];
   for(let i=0;i<c.qty;i++){const own=i?(c.cps||[])[i-1]:null,src=own&&own.price?own:c,u=fxUnit(src),fin=fins[i]||'Normal';
@@ -1191,7 +1191,7 @@ function fxSrcAuto(){setTimeout(()=>{try{fxImgKeepSoon()}catch(e){}},3000);try{c
 /* Card pictures saved by the service worker (300 MB limit) — ask it for the size / to clear */
 function fxSwMsg(type,x){return new Promise(ok=>{const c=navigator.serviceWorker&&navigator.serviceWorker.controller;if(!c)return ok(null);const ch=new MessageChannel();ch.port1.onmessage=e=>ok(e.data);setTimeout(()=>ok(null),4000);c.postMessage(Object.assign({type},x||{}),[ch.port2])})}
 /* tell the service worker which pictures belong to VERIFIED artwork of cards in the collection — those are kept outside the 300 MB limit */
-function fxKeepUrls(){const S=new Set(),add=u=>{if(u&&/cards\.scryfall\.io/.test(u)){S.add(u);S.add(u.replace('/normal/','/large/'));S.add(u.replace('/large/','/normal/'))}};
+function fxKeepUrls(){const S=new Set(),add=u=>{if(u&&/cards\.scryfall\.io|assets\.tcgdex\.net/.test(u)){S.add(u);S.add(u.replace('/normal/','/large/'));S.add(u.replace('/large/','/normal/'))}};
   D.cards.forEach(c=>{if(c.custom)return;if(c.verified){add(c.art||ART[c.name]);add(c.art2||ART2[c.name])}(c.cps||[]).slice(0,Math.max(0,c.qty-1)).forEach(x=>{if(x){add(x.art);add(x.art2)}})});return [...S]}
 let IKT=null,IKLAST='';function fxImgKeepSoon(){if(RO)return;clearTimeout(IKT);IKT=setTimeout(()=>{const L=fxKeepUrls(),h=L.length+':'+L.slice(0,50).join('|').length+':'+L.join('').length;if(h===IKLAST)return;const c=navigator.serviceWorker&&navigator.serviceWorker.controller;if(!c)return;IKLAST=h;c.postMessage({type:'imgkeep',urls:L})},1500)}
 function fxImgCacheView(){setTimeout(async()=>{const e=$('#imsz'),k=$('#imkp');if(!e)return;fxImgKeepSoon();const r=await fxSwMsg('imgstat');if(!r){e.textContent='not available in this version of the app';if(k)k.textContent='—';return}e.textContent=fxMB(r.other||r.size||0);if(k)k.textContent=fxMB(r.kept||0)},0);
@@ -1842,7 +1842,7 @@ function fxUseSug(name,after){const c=findCard(name);if(!c||!c.legSug)return fxM
 /* ---------- foil display ---------- */
 const fxHasFoil=c=>{if(fxBasic(c))return false;try{const fm=finMapOf(c);return Object.keys(fm).some(k=>/foil/i.test(k)&&fm[k]>0)}catch(e){return false}};
 function fxFinLabel(p){const f=p.finishes||[],nf=f.includes('nonfoil'),fo=f.includes('foil'),et=f.includes('etched');
-  const t=[nf&&'Normal',fo&&'✦ Foil',et&&'✦ Etched'].filter(Boolean);if(!t.length)return '';const only=t.length===1;
+  const t=[nf&&'Normal',fo&&'✦ Holo',et&&'✦ Reverse Holo'].filter(Boolean);if(!t.length)return '';const only=t.length===1;
   return `<i class="fin ${nf&&only?'n':'f'}">${only&&!nf?t[0]+' only':t.join(' + ')}</i>`}
 
 /* ---------- custom card photos (stored in IndexedDB; ~60 KB JPEG each; included in backups and share files) ---------- */
@@ -1919,7 +1919,7 @@ function fxUpdView(){const c=UPDST.cur;if(!c)fxUpdCur().then(()=>{if(V.sub==='up
   <div class="row"><button class="pri" onclick="fxUpdCheck(true)" ${UPDST.busy?'disabled':''}>${UPDST.busy?'Checking…':'🔄 Check for updates'}</button>${UPD?`<button class="pri" onclick="fxUpdRun()">⬆ Update to 1.${UPD.n}</button>`:''}</div>
   ${UPD?`<p class="mut" style="font-size:12px">Released ${esc(UPD.date)} · ${UPD.size?(UPD.size/1048576).toFixed(1)+' MB':''}. <button style="padding:3px 9px" onclick="fxUpdBackup()">💾 Back up first</button></p>`:''}
   <details class="g"><summary>How updating works</summary><p class="mut">The app downloads the new version from this project’s GitHub page and opens Android’s install screen — Android always asks you to tap Install; no app can update itself silently. The first time, Android also asks you to allow “Install unknown apps” for PokeDeckMaster. Updates are signed with the same key as your current app, so your collection stays where it is.</p></details>`}
-async function fxWebHash(){const h=[];for(const f of ['index.html','features.js','sim.js']){const r=await fetch(f,{cache:'no-store'});if(!r.ok)throw 0;h.push(await r.text())}const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(h.join('\u0000')));return fxB64(d)}
+async function fxWebHash(){const h=[];for(const f of ['index.html','tcgdex.js','features.js','sim.js']){const r=await fetch(f,{cache:'no-store'});if(!r.ok)throw 0;h.push(await r.text())}const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(h.join('\u0000')));return fxB64(d)}
 async function fxWebCheck(){if(isNative()||WEBUPD||!/^https?:/.test(location.protocol))return;try{const h=await fxWebHash();if(WEBH==null){WEBH=h;return}if(h!==WEBH){WEBUPD=true;render()}}catch(e){}}
 function fxUpdStart(){if(isNative()){const last=+(localStorage.getItem(FX_UPDK)||0);if(Date.now()-last>20*3600e3)setTimeout(()=>fxUpdCheck(false),4000);return}
   fxWebCheck();setInterval(fxWebCheck,30*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fxWebCheck()})}
