@@ -133,6 +133,7 @@ details.g{background:var(--card);border-radius:10px;padding:10px 12px;margin:8px
 .star{color:#ff4d4d;margin-right:4px}.redbox{background:#4a1818;border-radius:10px;padding:10px;margin:8px 0}
 .pipb{padding:8px 12px}.pipb .sym{height:1.6em;width:1.6em}.pipb.on{background:var(--ac);box-shadow:0 0 0 2px var(--gold)}
 .dif{color:#f39c12;font-weight:600}.cmpt td{white-space:pre-wrap}
+.esym{display:inline-flex;align-items:center;justify-content:center;width:1.15em;height:1.15em;border-radius:50%;font-size:.7em;font-weight:700;vertical-align:-.15em;margin:0 1px;border:1px solid rgba(0,0,0,.35)}
 </style></head><body>
 <div id="prog"></div><div id="stcover"></div><button id="totop" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ Top</button><div id="main">Loading…</div><nav id="nav"></nav>
 <div id="modal" class="modal"><div class="sheet"><button class="x" onclick="tryClose()">✕</button><div id="mbody"></div></div></div><div id="toast"></div>
@@ -183,7 +184,7 @@ const FXIMGALT=new Map(),FXIMGST=new WeakMap(),fxImgK=u=>String(u).split('?')[0]
 const fxImgSvg=(a,b)=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 680"><rect x="4" y="4" width="480" height="672" rx="26" fill="#1d1d25" stroke="#555" stroke-width="6"/><text x="244" y="320" fill="#ddd" font-family="sans-serif" font-size="30" text-anchor="middle">${a}</text><text x="244" y="365" fill="#999" font-family="sans-serif" font-size="22" text-anchor="middle">${b}</text></svg>`);
 function fxImgNA(i,off,fail){const src=i.dataset.fxsrc;FXIMGST.delete(i);
   if(off){i.src=fxImgSvg('Picture not saved yet','It loads when you are online');addEventListener('online',()=>{if(i.isConnected&&src){i.dataset.fxsrc='';i.src=src}},{once:true});return}
-  if(fail)return fail();i.src=fxImgSvg('Picture not available','Scryfall has no picture for it')}
+  if(fail)return fail();i.src=fxImgSvg('Picture not available','TCGdex has no picture for it')}
 function fxImgFixCards(oldU,newU){if(!window.D||!D.cards||typeof RO!=='undefined'&&RO)return;const k=fxImgK(oldU);let n=0;
   D.cards.forEach(c=>{['art','art2'].forEach(f=>{if(c[f]&&fxImgK(c[f])===k){c[f]=newU;n++}});(c.cps||[]).forEach(x=>{if(x)['art','art2'].forEach(f=>{if(x[f]&&fxImgK(x[f])===k){x[f]=newU;n++}})})});
   if(n&&typeof persist==='function')try{persist()}catch(e){}}
@@ -205,7 +206,9 @@ const artOf=n=>{const c=findCard(n);return (c&&c.custom&&CIMG[c.name])||(c&&c.ar
 const imgTag=(n,cls='',big)=>{let u=artOf(n);if(!u)return '';if(big)u=u.replace('/normal/','/large/');return `<img ${cls} loading="lazy" crossorigin="anonymous" src="${esc(u)}" alt="${esc(n)}" onerror="imgErr(this)">`};
 const cl=n=>`<span class="lk" data-card="${esc(n)}">${esc(n)}</span>`;
 const symUrl=k=>'https://svgs.scryfall.io/card-symbols/'+String(k).replace(/\//g,'')+'.svg';
-const symImg=k=>`<img class="sym" src="${esc(symUrl(k))}" alt="{${esc(k)}}" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
+/* Pokemon energy symbols ({G} Grass, {R} Fire, {W} Water, {L} Lightning, {P} Psychic, {F} Fighting, {D} Darkness, {M} Metal, {Y} Fairy, {N} Dragon, {C} Colorless — letters from tcgdex.js) drawn as small colored circles; nothing is loaded from Scryfall */
+const ESYM={G:['#3f9d47','Grass'],R:['#e0482f','Fire'],W:['#2f8be0','Water'],L:['#f2c21b','Lightning'],P:['#9b59b6','Psychic'],F:['#b5652c','Fighting'],D:['#2f3b46','Darkness'],M:['#8d99a6','Metal'],Y:['#e86aa6','Fairy'],N:['#b8932f','Dragon'],C:['#d9d9d9','Colorless']};
+const symImg=k=>{const e=ESYM[String(k).toUpperCase()];return e?`<span class="sym esym" title="${e[1]}" style="background:${e[0]};color:${k==='L'||k==='C'?'#222':'#fff'}">${esc(k)}</span>`:`<span class="sym">{${esc(k)}}</span>`};
 const symHtml=t=>esc(nzs(t)).replace(/\{([^}]+)\}/g,(m,k)=>symImg(k));
 const nzs=t=>String(t??'')==='None'?'':String(t??'');
 const CNAME={White:'W',Blue:'U',Black:'B',Red:'R',Green:'G',Colorless:'C'};
@@ -307,9 +310,9 @@ async function ensureLegal(list){
   ov.remove();const m=(list||D.cards).filter(c=>isReal(c)&&!c.leg&&c.legMiss).length;if(!ok){if(Date.now()-(window.LEGTOAST||0)>120000){window.LEGTOAST=Date.now();toast("Offline — format rules couldn’t be checked yet")}return false}
   if(m&&!list)toast(`${m} card${m>1?'s':''} couldn't be matched online and will be left out`);return true}
 function legalBox(c){if(!isReal(c)||!findCard(c.name))return '';const L=c.leg;
-  if(!L)return '<div class="sec"><h4>Format legality</h4><span class="mut">Loads from Scryfall when you are online — reopen this card in a moment.</span></div>';
+  if(!L)return '<div class="sec"><h4>Format legality</h4><span class="mut">Loads from TCGdex when you are online — reopen this card in a moment.</span></div>';
   const g=(code,neg)=>FMTS.filter(([k])=>neg?!L[k]:L[k]===code).map(([,n])=>n),b=g('b'),r=g('r'),l=g('l'),n=g(null,true),row=(t,a,col)=>a.length?`<div class="kv"><span>${t}</span><b style="${col?'color:'+col:''}">${esc(a.join(', '))}</b></div>`:'';
-  return `<div class="sec"><h4>Format legality</h4>${b.length||r.length?'':'<div style="margin-bottom:6px">Not banned or restricted in any format.</div>'}${row('Banned in',b,'#ff6b6b')}${row('Restricted to 1 copy in',r,'#f39c12')}${row('Legal in',l)}${n.length?`<details class="legmore"><summary class="mut" style="font-size:13px;margin-top:6px">Show all formats (${n.length} not legal)</summary>${row('Not legal in',n,'var(--mut)')}</details>`:''}<p class="mut" style="margin:8px 0 0;font-size:12px">From Scryfall, which follows Wizards’ official lists. Checked ${esc(c.legAt||'')}.</p></div>`}
+  return `<div class="sec"><h4>Format legality</h4>${b.length||r.length?'':'<div style="margin-bottom:6px">Not banned or restricted in any format.</div>'}${row('Banned in',b,'#ff6b6b')}${row('Restricted to 1 copy in',r,'#f39c12')}${row('Legal in',l)}${n.length?`<details class="legmore"><summary class="mut" style="font-size:13px;margin-top:6px">Show all formats (${n.length} not legal)</summary>${row('Not legal in',n,'var(--mut)')}</details>`:''}<p class="mut" style="margin:8px 0 0;font-size:12px">From TCGdex, which follows Wizards’ official lists. Checked ${esc(c.legAt||'')}.</p></div>`}
 /* ---------- shell ---------- */
 const NAV=[['collection','icons/nav-collection.png','Collection'],['decks','icons/nav-decks.svg','Decks'],['add','icons/nav-add.svg','Add card'],['ai','icons/nav-generate-orb.svg','Deck Generator'],['more','icons/nav-more.svg','More']];
 function render(){
@@ -336,8 +339,8 @@ document.addEventListener('click',e=>{const t=e.target;let b;
 const tile=(c,badge='',ctl='')=>`<div class="tile" data-card="${esc(c.name)}"><div class="art${fxHasFoil(c)?' foil':''}">${fxHasFoil(c)?'<span class="foiltag">✦ HOLO</span>':''}${imgTag(c.name)||`${fxPh(c)}`}${(s=>s==='all'?'<span class="vf" title="Artwork verified for every copy">✓</span>':s==='some'?'<span class="vf sv" title="Artwork verified for some copies">✓</span>':'')(fxVerState(c))}${c.custom?'<span class="cst">CUSTOM</span>':''}${badge?`<span class="badge">${badge}</span>`:''}</div><div class="nm">${esc(c.name)}</div>${ctl}</div>`;
 function vCollection(m){
   const tot=sum(D.cards),toks=sum(D.cards.filter(c=>c.type==='Token')),val=sum(D.cards,fxVal),nf=(V.type?1:0)+(V.color?1:0)+(fxSortKey()?1:0);
-  m.innerHTML=`${D.owner&&!RO?`<h2 style="margin:0 0 4px">${esc(D.owner)}</h2>`:''}<div class="statline"><span><b>${tot}</b> cards</span><span><b>${D.cards.length}</b> titles</span>${toks?`<span><b>${toks}</b> tokens</span>`:''}${val?`<span title="Estimated from Scryfall market prices — only cards with verified artwork are counted"><b>${fxMoney(val)}</b> est. value</span>`:''}</div>
-  <div class="bar"><div class="brow"><span class="qw"><input id="q" type="search" placeholder="Search name or rules text…" value="${esc(V.q)}"><button type="button" class="qx2" id="qx" aria-label="Clear search">✕</button></span><button type="button" id="ff" class="${nf?'pri':''}" style="flex:0 0 auto">⚙ Filter &amp; sort${nf?` (${nf})`:''}</button></div>${nf?`<div class="fchips">${V.type?`<span>${esc(V.type==='__custom'?'★ Custom cards':V.type==='__unknown'?'? Not found on Scryfall':V.type)} <button onclick="V.type='';render()" aria-label="Remove">✕</button></span>`:''}${V.color?`<span>${esc(V.color)} <button onclick="V.color='';render()" aria-label="Remove">✕</button></span>`:''}${fxSortKey()?`<span>${esc((FXSORT.find(x=>x[0]===fxSortKey())||['',''])[1].replace(/^Sort: /,''))} <button onclick="fxSetSort('');render()" aria-label="Remove">✕</button></span>`:''}</div>`:''}</div><div id="list" class="grid"></div>`;
+  m.innerHTML=`${D.owner&&!RO?`<h2 style="margin:0 0 4px">${esc(D.owner)}</h2>`:''}<div class="statline"><span><b>${tot}</b> cards</span><span><b>${D.cards.length}</b> titles</span>${toks?`<span><b>${toks}</b> tokens</span>`:''}${val?`<span title="Estimated from TCGdex market prices — only cards with verified artwork are counted"><b>${fxMoney(val)}</b> est. value</span>`:''}</div>
+  <div class="bar"><div class="brow"><span class="qw"><input id="q" type="search" placeholder="Search name or rules text…" value="${esc(V.q)}"><button type="button" class="qx2" id="qx" aria-label="Clear search">✕</button></span><button type="button" id="ff" class="${nf?'pri':''}" style="flex:0 0 auto">⚙ Filter &amp; sort${nf?` (${nf})`:''}</button></div>${nf?`<div class="fchips">${V.type?`<span>${esc(V.type==='__custom'?'★ Custom cards':V.type==='__unknown'?'? Not found on TCGdex':V.type)} <button onclick="V.type='';render()" aria-label="Remove">✕</button></span>`:''}${V.color?`<span>${esc(V.color)} <button onclick="V.color='';render()" aria-label="Remove">✕</button></span>`:''}${fxSortKey()?`<span>${esc((FXSORT.find(x=>x[0]===fxSortKey())||['',''])[1].replace(/^Sort: /,''))} <button onclick="fxSetSort('');render()" aria-label="Remove">✕</button></span>`:''}</div>`:''}</div><div id="list" class="grid"></div>`;
   $('#q').oninput=e=>{V.q=e.target.value;clearTimeout(V.qt);V.qt=setTimeout(()=>drawList(true),140)};$('#qx').onclick=()=>{V.q='';$('#q').value='';drawList(true)};$('#ff').onclick=()=>fxFilterPop();drawList();
 }
 function drawList(jump){
@@ -753,7 +756,7 @@ const dcMsg=t=>{DC.msg=t;const e=$('#dcmsg');if(e)e.textContent=t};
 async function runDataCheck(){
   if(DC.running)return;DC.running=true;D.kept=D.kept||{};render();
   const items=D.cards.filter(c=>isReal(c)&&!c.custom),names=[...new Set(items.map(c=>front(c.name)))],official=new Map(),miss=[],fuzzy=new Set();
-  try{for(let i=0;i<names.length;i+=75){dcMsg(`Comparing with Scryfall… ${i}/${names.length}`);
+  try{for(let i=0;i<names.length;i+=75){dcMsg(`Comparing with TCGdex… ${i}/${names.length}`);
       const r=await scryFetch('https://api.scryfall.com/cards/collection',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({identifiers:names.slice(i,i+75).map(name=>({name}))})});
       const j=await r.json();(j.data||[]).forEach(c=>official.set(norm(front(c.name)),c));(j.not_found||[]).forEach(x=>miss.push(x.name))}
     for(let i=0;i<miss.length;i++){dcMsg(`Matching misspelled names… ${i+1}/${miss.length}`);const c=await scry('/cards/named?fuzzy='+encodeURIComponent(miss[i]));
@@ -774,7 +777,7 @@ async function dcDetail(i){const f=D.flags[i];if(!f)return;const e=findCard(f.na
   const fc=c&&(c.card_faces&&!c.oracle_text?c.card_faces[0]:c),off=c?{name:nmD?nmD.now:e.name,cost:c.mana_cost||'None',cmc:String(c.cmc??0),type:catOf(c),power:fc.power||'None',toughness:fc.toughness||'None',text:c.oracle_text||fc.oracle_text||''}:{};
   const rows=[['name','Name'],['cost','Mana cost'],['cmc','Mana value'],['type','Type'],['power','Power'],['toughness','Toughness'],['text','Rules text']].map(([k,l])=>{const d=dif.has(k),mark=v=>({h:`<span class="${d?'dif':''}">${k==='cost'||k==='text'?(k==='cost'?costHtml(v):symHtml(v)):esc(nzs(v)||'—')}</span>`});
     return [(d?'⚠ ':'')+l,mark(e[k]),c?mark(off[k]):'—']});
-  openM(`<h3>Compare: ${esc(f.name)}</h3><div class="cmp"><div><div class="mut">Your entry</div>${imgTag(f.name)||`<div class="ph">${esc(f.name)}</div>`}</div><div><div class="mut">Official (Scryfall)</div>${c?`<img src="${esc(sImg(c))}" alt="">`:'<div class="ph">Not found online</div>'}</div></div>
+  openM(`<h3>Compare: ${esc(f.name)}</h3><div class="cmp"><div><div class="mut">Your entry</div>${imgTag(f.name)||`<div class="ph">${esc(f.name)}</div>`}</div><div><div class="mut">Official (TCGdex)</div>${c?`<img src="${esc(sImg(c))}" alt="">`:'<div class="ph">Not found online</div>'}</div></div>
   <p class="mut">Highlighted rows are what differs. Fixing changes only these fields on your existing card — quantity, finish, sources and decks stay as they are.</p><div class="cmpt">${tbl(['Field','Yours','Official'],rows)}</div>
   <div class="row"><button onclick="closeM()">← Back</button><button onclick="closeM();dcKeep(${i})">Keep mine</button><button class="pri" onclick="dcFix(${i});closeM()">Fix to official</button></div>`);
 }
