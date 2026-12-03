@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#14121a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
-<title>MtG DeckMaster</title>
+<title>Pokemon DeckMaster</title>
 <style>
 :root{--st:env(safe-area-inset-top,0px);color-scheme:dark;--bg:#14121a;--card:#1f1b2a;--card2:#2a2438;--tx:#eee;--mut:#9a93ad;--ac:#8b6cf0;--gold:#f1c40f;--bad:#e5574f}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,sans-serif;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
@@ -161,7 +161,7 @@ function askBox(msg,input,def){
 var ask=m=>askBox(m,false),askText=(m,d)=>askBox(m,true,d);
 
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const NS='';const LS='mtg_state_v1'+NS,AS='mtg_art_v1'+NS,BK='mtg_backup_v1'+NS,DY='mtg_dirty_v1'+NS;const EMPTY={cards:[],decks:[],swaps:[],matchups:[],sleeves:['Pink','Purple','Light Pink','Light Blue','Blue','Red','Light Green','Green','Yellow','Orange','White','Black'].map(color=>({color,total:0,deck:'',inUse:0}))};
+const NS='';const LS='ptcg_state_v1'+NS,AS='ptcg_art_v1'+NS,BK='ptcg_backup_v1'+NS,DY='ptcg_dirty_v1'+NS;const EMPTY={cards:[],decks:[],swaps:[],matchups:[],sleeves:['Pink','Purple','Light Pink','Light Blue','Blue','Red','Light Green','Green','Yellow','Orange','White','Black'].map(color=>({color,total:0,deck:'',inUse:0}))};
 let IDX=null,D,A={step:'start'},PD='',ART={},ART2={},FACE=false;try{ART=JSON.parse(localStorage.getItem(AS)||'{}')}catch(e){}try{ART2=JSON.parse(localStorage.getItem(AS+'_b')||'{}')}catch(e){}
 const V={view:'collection',q:'',type:'',color:'',deck:null,sub:''};
 const persist=()=>{if(RO)return;try{localStorage.setItem(LS,JSON.stringify(D))}catch(e){toast('Storage full — export a backup!')}};
@@ -234,9 +234,9 @@ async function scryFetch(p,opt){const url=p.startsWith('http')?p:'https://api.sc
   return scryFetchNet(p,opt)}
 async function scryFetchNet(p,opt){const url=p.startsWith('http')?p:'https://api.scryfall.com'+p;for(let t=0;;t++){await scryGap(p);let r;try{r=await fetch(url,opt||{headers:{Accept:'application/json'}})}catch(e){scry.st=0;if(navigator.onLine&&t<6){scryPause();continue}return null}
   scry.st=r.status;if(r.status===429&&t<6){scryPause();continue}return r}}
-/* ---------- Scryfall cache on this device (IndexedDB “mtg_scry”, never in backups or share files): every Scryfall lookup (GET) is kept per request for 7 days, up to 200 MB in total — the least recently used lookups are dropped first. A stale copy is still used when Scryfall can't be reached. Recent lookups are also kept in memory. ---------- */
+/* ---------- Scryfall cache on this device (IndexedDB “ptcg_scry”, never in backups or share files): every Scryfall lookup (GET) is kept per request for 7 days, up to 200 MB in total — the least recently used lookups are dropped first. A stale copy is still used when Scryfall can't be reached. Recent lookups are also kept in memory. ---------- */
 const SCRY_MAX=200*1024*1024,SCRY_TTL=7*864e5,SCRYC=new Map();let scryDbP=null,SCRYTRIM=false;
-const scryDb=()=>scryDbP||(scryDbP=new Promise(ok=>{try{const r=indexedDB.open('mtg_scry',1);r.onupgradeneeded=()=>{const db=r.result;db.createObjectStore('r',{keyPath:'u'}).createIndex('a','a');db.createObjectStore('m')};r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)}catch(e){ok(null)}}));
+const scryDb=()=>scryDbP||(scryDbP=new Promise(ok=>{try{const r=indexedDB.open('ptcg_scry',1);r.onupgradeneeded=()=>{const db=r.result;db.createObjectStore('r',{keyPath:'u'}).createIndex('a','a');db.createObjectStore('m')};r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)}catch(e){ok(null)}}));
 const scryNoCache=u=>/\/cards\/random|\/cards\/collection/.test(u);
 async function scryCGet(u){const db=await scryDb();if(!db)return null;return new Promise(ok=>{try{const q=db.transaction('r').objectStore('r').get(u);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)}catch(e){ok(null)}})}
 function scryCPut(u,s){scryDb().then(db=>{if(!db)return;try{const now=Date.now(),tx=db.transaction(['r','m'],'readwrite'),R=tx.objectStore('r'),M=tx.objectStore('m'),g=R.get(u);
@@ -782,7 +782,7 @@ function mergeFinish(old,qty,add,n){const o={};if(/\(\d+\)/.test(old))old.split(
 async function commit(){
   const q=A.q||{},src=resolveSrc().trim(),n=A.qty;if(!src)return toast('Please say where this card came from');if(isCustomSrc(src))return toast('“Custom Cards” is only for custom cards — please pick another “Pulled from”');autoPrint(src);const c=A.card;
   if(!(await ask(`Add ${n}× ${c.name} (${A.finish||'Normal'}) to your collection?\n\nPulled from: ${src}${q.deck!==undefined&&q.deck!==''&&D.decks[+q.deck]?'\nAlso put it in: '+D.decks[+q.deck].name:''}`)))return;
-  try{localStorage.setItem('mtg_lastsrc_v1',src)}catch(e){}const nm=c.name,cat=catOf(c);
+  try{localStorage.setItem('ptcg_lastsrc_v1',src)}catch(e){}const nm=c.name,cat=catOf(c);
   let e=findCard(nm);const existed=!!e;let had=false;
   if(e){had=cardSources(e).includes(src);e.finish=mergeFinish(e.finish,e.qty,A.finish,n);e.qty+=n;if(!e.source.split(', ').includes(src))e.source=(e.source&&e.source!=='None'?e.source+', ':'')+src}
   else{const f=c.card_faces?.[0]||c,L={W:'White',U:'Blue',B:'Black',R:'Red',G:'Green'},ci=(c.color_identity||[]).map(x=>L[x]).join('/');
@@ -803,8 +803,8 @@ async function commit(){
 /* ---------- Deck Generator (no accounts, no stored keys) ---------- */
 let G={fmt:'',legal:'',theme:'',cmd:'',colors:[],rand:false,rc:null,own:true,noDecks:false,from:{},side:true,prov:'anthropic',model:'claude-sonnet-5-5',busy:false,res:null,reply:'',err:''};
 /* Deck Generator remembers your last choices on this device (deck type, legality, colors, where cards come from, theme, commander); ↺ Start over clears them */
-const GKEEP=['fmt','legal','theme','cmd','colors','rand','own','noDecks','from','side'];try{const g=JSON.parse(localStorage.getItem('mtg_gen_v1')||'null');if(g)GKEEP.forEach(k=>{if(g[k]!==undefined)G[k]=g[k]})}catch(e){}if(G.noDecks){G.from={};G.noDecks=false}
-const fxGenKeep=()=>{try{const o={};GKEEP.forEach(k=>o[k]=G[k]);localStorage.setItem('mtg_gen_v1',JSON.stringify(o))}catch(e){}};let AIKEY=fxKeyGet('anthropic');fxModelLoad();
+const GKEEP=['fmt','legal','theme','cmd','colors','rand','own','noDecks','from','side'];try{const g=JSON.parse(localStorage.getItem('ptcg_gen_v1')||'null');if(g)GKEEP.forEach(k=>{if(g[k]!==undefined)G[k]=g[k]})}catch(e){}if(G.noDecks){G.from={};G.noDecks=false}
+const fxGenKeep=()=>{try{const o={};GKEEP.forEach(k=>o[k]=G[k]);localStorage.setItem('ptcg_gen_v1',JSON.stringify(o))}catch(e){}};let AIKEY=fxKeyGet('anthropic');fxModelLoad();
 const MODELS={anthropic:'claude-sonnet-5-5',openai:'gpt-4o',gemini:'gemini-3.6-flash'};
 const CLR=['W','U','B','R','G'],CLRN={W:'White',U:'Blue',B:'Black',R:'Red',G:'Green'},N2L={White:'W',Blue:'U',Black:'B',Red:'R',Green:'G'};
 const aiAllowed=()=>G.noDecks?[]:D.decks.filter(d=>G.from[d.name]).map(d=>d.name);
@@ -938,7 +938,7 @@ function vMore(m){
   if(V.sub==='edits')body=(D.edits||[]).length?`<p class="mut">Every change the app made to an existing card (data fixes, printing changes, quantity changes). Search by card name, field or what changed.</p><input type="search" id="edq" placeholder="Search card, field or change…" value="${esc(V.eq||'')}" oninput="V.eq=this.value;edDraw()" style="width:100%;margin:0 0 8px"><div id="edl">${edList()}</div>`:'<p class="mut">No changes yet.</p>';
   if(V.sub==='sleeves')body='<div class="row"><button class="pri" onclick="slEdit(null)">＋ Add sleeves</button></div><p class="mut">Set how many you own in each color. New decks pick from sleeves that have enough free.</p>'+tbl(['Sleeves','Owned','Assigned deck','In use','Spare',''],D.sleeves.map((s,i)=>[{h:sl(s.color)},{h:`<input type="number" min="0" value="${s.total}" style="width:84px;padding:6px" onchange="setSleeve(${i},this.value)">`},s.deck||'Available',s.inUse,s.total-s.inUse,{h:`<button style="padding:4px 8px" onclick="slEdit(${i})">Edit</button> <button class="danger" style="padding:4px 8px" onclick="slDel(${i})">✕</button>`}]));
   if(V.sub==='backup')body=`<div class="sec">${D.uid?`<b>${esc(D.owner||'My collection')}</b> <span class="mut">· ID ${esc(fxCode(D.uid))} · backup files start with “${esc(fxPrefix())}”</span>`:'<span class="mut">No collection yet.</span>'} <button style="padding:3px 8px;margin-left:6px" onclick="V.sub='me';render()">My profile</button></div><p class="mut">Your collection is stored on this phone. Last backup: <b>${esc(localStorage.getItem(BK)||'never')}</b><br>Storage protection: <b id="pst">checking…</b></p>
-  <label>Backup file type</label><select onchange="BKF=this.value;try{localStorage.setItem('mtg_bkf_v1',BKF)}catch(e){}"><option value="sqlite" ${BKF==='sqlite'?'selected':''}>SQLite database (.sqlite)</option><option value="json" ${BKF==='json'?'selected':''}>JSON (.json)</option></select>
+  <label>Backup file type</label><select onchange="BKF=this.value;try{localStorage.setItem('ptcg_bkf_v1',BKF)}catch(e){}"><option value="sqlite" ${BKF==='sqlite'?'selected':''}>SQLite database (.sqlite)</option><option value="json" ${BKF==='json'?'selected':''}>JSON (.json)</option></select>
   <div class="row"><button class="pri" onclick="doBackup(true)">📤 Back up to Drive / Files…</button><button onclick="doBackup(false)">⬇ Download to phone</button></div>
   <p class="mut">The first button opens your phone’s share sheet so you can save the file to Google Drive or Files, or send it to yourself. The .sqlite file opens in any database viewer and can be restored here too.</p>
   <div class="row"><button onclick="fxOpenBkFolder()">📂 Open my backups folder</button></div>
@@ -983,7 +983,7 @@ async function slSave(){const n=SLN,name=n.name.trim();if(!name)return toast('Gi
   if(n.idx==null)D.sleeves.push({color:name,total:n.total,deck:'',inUse:0,hex:n.hex,img:n.img});else Object.assign(D.sleeves[n.idx],{color:name,total:n.total,hex:n.hex,img:n.img});
   save();closeM();render();toast('Sleeves saved')}
 async function slDel(i){const s=D.sleeves[i];if(s.deck)return toast('Those sleeves are assigned to a deck — free them first');if(await ask(`Remove ${noEmoji(s.color)} sleeves from your inventory?`)){D.sleeves.splice(i,1);save();render()}}
-let BKF=(()=>{try{return localStorage.getItem('mtg_bkf_v1')||'sqlite'}catch(e){return 'sqlite'}})();
+let BKF=(()=>{try{return localStorage.getItem('ptcg_bkf_v1')||'sqlite'}catch(e){return 'sqlite'}})();
 const setSleeve=async(i,v)=>{const t=Math.max(0,+v||0);if(t===D.sleeves[i].total)return;if(!(await ask(`Change how many “${noEmoji(D.sleeves[i].color)}” sleeves you have from ${D.sleeves[i].total} to ${t}?`)))return render();D.sleeves[i].total=t;save();render()};
 const stamp=()=>{try{localStorage.setItem(BK,today());localStorage.removeItem(DY)}catch(e){}};
 async function checkPersist(){let p=false;try{p=await navigator.storage.persisted()}catch(e){}const el=$('#pst');if(el)el.textContent=p?'protected ✓':'not guaranteed — back up regularly'}
@@ -1015,10 +1015,10 @@ const blobB64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(
 async function nativeSave(blob,name,share){
   const P=window.Capacitor.Plugins;if(!P||!P.Filesystem)throw new Error('The phone file tools are missing from this app build.');
   const data=await blobB64(blob);
-  if(!share){try{const r=await P.Filesystem.writeFile({path:'MtG-DeckMaster/'+name,data,directory:'DOCUMENTS',recursive:true});return {where:'Documents/MtG-DeckMaster/'+name,uri:r.uri}}catch(e){}}
+  if(!share){try{const r=await P.Filesystem.writeFile({path:'Pokemon-DeckMaster/'+name,data,directory:'DOCUMENTS',recursive:true});return {where:'Documents/Pokemon-DeckMaster/'+name,uri:r.uri}}catch(e){}}
   if(!P.Share)throw new Error('The share tool is missing from this app build.');
   const r=await P.Filesystem.writeFile({path:name,data,directory:'CACHE'});
-  try{await P.Share.share({title:'MtG DeckMaster backup',files:[r.uri],dialogTitle:'Save your backup'})}
+  try{await P.Share.share({title:'Pokemon DeckMaster backup',files:[r.uri],dialogTitle:'Save your backup'})}
   catch(e){if(/cancel/i.test(String(e&&e.message||e)))return {cancelled:true};throw e}
   return {shared:true,fellBack:!share};
 }
@@ -1045,11 +1045,11 @@ async function startData(){try{const r=await fetch('data.json',{cache:'reload'})
 async function resetData(){if(!(await ask('Erase your whole collection, decks and logs on this device?\n\nThis can’t be undone — make a backup first if you might want them back. (Saved API keys and other people’s collections are kept.)')))return;if(!(await ask('Are you sure???\n\nEverything in this collection will be erased.')))return;
   D=await startData();D.acq=[];D.loans=[];save();render();fetchArt();toast('Everything on this device was erased')}
 /* ---------- automatic backups (off by default; keeps the newest 5; separate from manual backups) ---------- */
-/* Android app: JSON files in Documents/MtG-DeckMaster/autosave. Web version: the browser can't write to a folder, so the same 5 copies live in the browser's own storage (IndexedDB). JSON is used because it is smaller than .sqlite. */
-const AUTO_KEY='mtg_auto_v1'+NS,AUTO_DIR='MtG-DeckMaster/autosave',AUTO_KEEP=5,AUTO_RE=/^auto-\d{6}-\d{6}\.json$/;
+/* Android app: JSON files in Documents/Pokemon-DeckMaster/autosave. Web version: the browser can't write to a folder, so the same 5 copies live in the browser's own storage (IndexedDB). JSON is used because it is smaller than .sqlite. */
+const AUTO_KEY='ptcg_auto_v1'+NS,AUTO_DIR='Pokemon-DeckMaster/autosave',AUTO_KEEP=5,AUTO_RE=/^auto-\d{6}-\d{6}\.json$/;
 const autoOn=()=>{try{return localStorage.getItem(AUTO_KEY)==='1'}catch(e){return false}};
 let AUTO_T=null,AUTO_LAST='',AUTO_BUSY=false,AUTO_PAUSE=false,AUTO_ERR=false,AUTO_LIST=null;
-const idbOpen=()=>new Promise((ok,no)=>{const r=indexedDB.open('mtg_auto',1);r.onupgradeneeded=()=>r.result.createObjectStore('f',{keyPath:'name'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const idbOpen=()=>new Promise((ok,no)=>{const r=indexedDB.open('ptcg_auto',1);r.onupgradeneeded=()=>r.result.createObjectStore('f',{keyPath:'name'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const idbRun=(mode,fn)=>idbOpen().then(db=>new Promise((ok,no)=>{const t=db.transaction('f',mode),r=fn(t.objectStore('f'));t.oncomplete=()=>{db.close();ok(r&&r.result)};t.onerror=()=>no(t.error)}));
 const FS=()=>window.Capacitor.Plugins.Filesystem;
 async function autoNames(){let n;
@@ -1071,7 +1071,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&AUTO_T){cl
 async function autoSet(on){if(!on&&!(await ask('Turn off automatic backups?\n\nChanges will no longer be saved automatically. Your existing auto-backup files stay in the list and can still be used to revert.\n\nOK = turn off\nCancel = keep it on'))){render();return}try{localStorage.setItem(AUTO_KEY,on?'1':'0')}catch(e){return toast('Could not save that setting')}
   AUTO_LAST='';if(on)autoRun().then(()=>toast('Automatic backups are on'));else toast('Automatic backups are off — existing auto-backup files are kept');render()}
 const autoWhen=n=>{const m=n.match(/^auto-(\d\d)(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)/);return m?new Date(2000+ +m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'}):n};
-function autoBox(){return `<h3>Automatic backups</h3><p class="mut">Saves a fresh copy every time something changes, and keeps only the newest ${AUTO_KEEP} so you can step back if a change was a mistake. Your manual backups above are never touched. ${isNative()?'Files go in <b>Documents/MtG-DeckMaster/autosave</b> on this phone.':'On the web version they are kept inside this browser’s storage (a web page can’t write to a folder).'}</p>
+function autoBox(){return `<h3>Automatic backups</h3><p class="mut">Saves a fresh copy every time something changes, and keeps only the newest ${AUTO_KEEP} so you can step back if a change was a mistake. Your manual backups above are never touched. ${isNative()?'Files go in <b>Documents/Pokemon-DeckMaster/autosave</b> on this phone.':'On the web version they are kept inside this browser’s storage (a web page can’t write to a folder).'}</p>
   <label><input type="checkbox" ${autoOn()?'checked':''} onchange="autoSet(this.checked)">Turn on automatic backups</label><div id="autolist"></div>`}
 async function autoRefresh(){const el=$('#autolist');if(!el)return;
   let names;try{names=await autoNames()}catch(e){names=[]}
@@ -1087,7 +1087,7 @@ async function autoRevert(name){
   toast('Reverted to '+autoWhen(name));render();fetchArt()}
 
 /* ---------- back button (shared logic; Android uses @capacitor/app, the web version uses the browser history) ---------- */
-async function appVersion(){let v='web version';try{if(isNative()){const i=await window.Capacitor.Plugins.App.getInfo();v='Android app version '+i.version+' (build '+i.build+')'}}catch(e){}const e=$('#ver');if(e)e.textContent='MtG DeckMaster · '+v}
+async function appVersion(){let v='web version';try{if(isNative()){const i=await window.Capacitor.Plugins.App.getInfo();v='Android app version '+i.version+' (build '+i.build+')'}}catch(e){}const e=$('#ver');if(e)e.textContent='Pokemon DeckMaster · '+v}
 function topBtn(){const b=$('#totop');if(!b)return;const t=document.querySelector('#main .tile'),h=t?t.offsetHeight:400;b.style.display=scrollY>h?'block':'none'}
 addEventListener('scroll',topBtn,{passive:true});
 let HIST=[],EXIT_T=0,LEAVING=false;

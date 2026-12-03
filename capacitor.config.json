@@ -1,6 +1,6 @@
 {
-  "appId": "com.dakeera.mtgdeckmaster",
-  "appName": "MtG DeckMaster",
+  "appId": "com.dakeera.pokedeckmaster",
+  "appName": "Pokemon DeckMaster",
   "webDir": "www",
   "android": {
     "allowMixedContent": false

@@ -32,10 +32,10 @@ jobs:
         run: |
           cp -r android-resources/mipmap-* android/app/src/main/res/
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
-          cp android-resources/native/ApkUpdaterPlugin.java android-resources/native/MainActivity.java android/app/src/main/java/com/dakeera/mtgdeckmaster/
+          cp android-resources/native/ApkUpdaterPlugin.java android-resources/native/MainActivity.java android/app/src/main/java/com/dakeera/pokedeckmaster/
           mkdir -p android/app/src/main/res/xml && cp android-resources/native/file_paths.xml android/app/src/main/res/xml/file_paths.xml
           sed -i 's|<application|<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <application|' android/app/src/main/AndroidManifest.xml
-          sed -i '0,/<\/activity>/s|</activity>|<intent-filter android:autoVerify="true"><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="https" android:host="dakeera.github.io" android:pathPrefix="/mtg-collection/d" /></intent-filter>\n            <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="mtgdeckmaster" /></intent-filter>\n        </activity>|' android/app/src/main/AndroidManifest.xml
+          sed -i '0,/<\/activity>/s|</activity>|<intent-filter android:autoVerify="true"><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="https" android:host="dakeera.github.io" android:pathPrefix="/pokemon-collection/d" /></intent-filter>\n            <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="pokedeckmaster" /></intent-filter>\n        </activity>|' android/app/src/main/AndroidManifest.xml
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.${{ github.run_number }}\"/" android/app/build.gradle
       - name: Build signed release APK
         working-directory: android
@@ -46,12 +46,12 @@ jobs:
           "$BT/zipalign" -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
           "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.keystore" \
             --ks-pass pass:"${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" --ks-key-alias "${{ secrets.ANDROID_KEY_ALIAS }}" \
-            --out "$RUNNER_TEMP/MtG-DeckMaster-v1.${{ github.run_number }}.apk" "$RUNNER_TEMP/aligned.apk"
-          "$BT/apksigner" verify "$RUNNER_TEMP/MtG-DeckMaster-v1.${{ github.run_number }}.apk"
+            --out "$RUNNER_TEMP/Pokemon-DeckMaster-v1.${{ github.run_number }}.apk" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" verify "$RUNNER_TEMP/Pokemon-DeckMaster-v1.${{ github.run_number }}.apk"
       - name: Publish to Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-v1.${{ github.run_number }}
-          name: MtG DeckMaster Android 1.${{ github.run_number }}
+          name: Pokemon DeckMaster Android 1.${{ github.run_number }}
           body: "Android app 1.${{ github.run_number }} — built with the same code as the website at commit ${{ github.sha }}."
-          files: ${{ runner.temp }}/MtG-DeckMaster-v1.${{ github.run_number }}.apk
+          files: ${{ runner.temp }}/Pokemon-DeckMaster-v1.${{ github.run_number }}.apk

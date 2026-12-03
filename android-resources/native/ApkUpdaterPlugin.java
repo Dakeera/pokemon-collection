@@ -1,4 +1,4 @@
-package com.dakeera.mtgdeckmaster;
+package com.dakeera.pokedeckmaster;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -28,7 +28,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
- * In-app updates for MtG DeckMaster (Android only).
+ * In-app updates for Pokemon DeckMaster (Android only).
  * Downloads a new APK from GitHub Releases into the app's private cache, then opens Android's own
  * "Install" screen. Android always asks the user to confirm; an app can't install itself silently.
  * The new APK must be signed with the same key as the installed app or Android refuses to install it.
@@ -161,10 +161,10 @@ public class ApkUpdaterPlugin extends Plugin {
         }
     }
 
-    /* Opens the phone's file manager at Documents/MtG-DeckMaster (manual backups). Tries the Files app's folder view first, then any file manager. */
+    /* Opens the phone's file manager at Documents/Pokemon-DeckMaster (manual backups). Tries the Files app's folder view first, then any file manager. */
     @PluginMethod
     public void openFolder(PluginCall call) {
-        String rel = call.getString("path", "Documents/MtG-DeckMaster");
+        String rel = call.getString("path", "Documents/Pokemon-DeckMaster");
         Uri doc = Uri.parse("content://com.android.externalstorage.documents/document/primary%3A" + Uri.encode(rel));
         /* 1) the phone's file browser opened INSIDE the backups folder (Android 8+); tapping a file hands it back to the app */
         try {

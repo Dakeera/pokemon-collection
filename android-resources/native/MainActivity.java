@@ -1,4 +1,4 @@
-package com.dakeera.mtgdeckmaster;
+package com.dakeera.pokedeckmaster;
 
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;

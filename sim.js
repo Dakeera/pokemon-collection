@@ -1,4 +1,4 @@
-/* MtG DeckMaster — battle simulator, engine v2 (owner request: “make it more robust and realistic”).
+/* Pokemon DeckMaster — battle simulator, engine v2 (owner request: “make it more robust and realistic”).
    Shared by the website and the Android app. It runs inside a Web Worker when the browser allows it (the screen
    stays responsive), otherwise on the page. A simplified model — not a full rules engine — that knows:
    • mana colors (lands only make their real colors; spells need the right colors; taplands, fetches, mana rocks/dorks)

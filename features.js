@@ -1,4 +1,4 @@
-/* MtG DeckMaster — feature modules shared by the web version and the Android app.
+/* Pokemon DeckMaster — feature modules shared by the web version and the Android app.
    Loaded before the main script in index.html. Nothing here runs at load time except declarations;
    every function uses the main script's globals (D, V, render, …) only when it is called. */
 let RO=null,MINE=null,DRAFT=null,CAM=null,OC=null,CIMG={};
@@ -307,7 +307,7 @@ function fxCropRect(W,H,VW,VH,fx,fy,fw,fh){const sc=Math.max(W/VW,H/VH),ox=(W-VW
   let x=Math.max(0,(fx-ox)/sc),y=Math.max(0,(fy-oy)/sc);return {x,y,w:Math.min(VW-x,fw/sc),h:Math.min(VH-y,fh/sc)}}
 
 /* ---------- other people's collections (read-only viewer) ---------- */
-const fxDb=()=>new Promise((ok,no)=>{const r=indexedDB.open('mtg_others',1);r.onupgradeneeded=()=>r.result.createObjectStore('c',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const fxDb=()=>new Promise((ok,no)=>{const r=indexedDB.open('ptcg_others',1);r.onupgradeneeded=()=>r.result.createObjectStore('c',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const fxTx=(mode,fn)=>fxDb().then(db=>new Promise((ok,no)=>{const t=db.transaction('c',mode),r=fn(t.objectStore('c'));t.oncomplete=()=>{db.close();ok(r&&r.result)};t.onerror=()=>{db.close();no(t.error)}}));
 async function ocLoad(){try{OC=((await fxTx('readonly',st=>st.getAll()))||[]).sort((a,b)=>(b.added||0)-(a.added||0))}catch(e){OC=[]}return OC}
 function fxOthersView(){return `<p class="mut">Open a backup file someone shared with you to browse their collection and decks. It is view-only and kept separate from your own collection — nothing here can change your data.</p>
@@ -464,8 +464,8 @@ async function fxImpCommit(){
   const cm=it.find(x=>x.section==='commander'&&(x.own||x.card));
   D.decks.push({name,format:IMP.dfmt,sleeve:'',commander:isCmdFmt(IMP.dfmt)?(cm?cm.name:cards[0].name):'',info:'Imported deck list',cards,tokens:[]});
   save();IMP.stage='idle';IMP.items=null;IMP.dtext='';IMP.dname='';go('decks');V.deck=D.decks.length-1;render();scrollTo(0,0);toast(`Deck created${added?` — ${fxPl(added,'card')} added to your collection`:''}`);fetchArt()}
-function fxTemplate(){fxDownload('Name,Quantity,Set code,Collector number,Finish,Price,Notes\r\nLightning Bolt,4,m11,146,Normal,,\r\nSol Ring,1,c21,263,Foil,2.50,From Sam\r\nLlanowar Elves,2,,,,,Only the name is required\r\n','mtg-import-template.csv','text/csv')}
-function fxGuide(){fxDownload(`MtG DeckMaster — bulk import guide
+function fxTemplate(){fxDownload('Name,Quantity,Set code,Collector number,Finish,Price,Notes\r\nLightning Bolt,4,m11,146,Normal,,\r\nSol Ring,1,c21,263,Foil,2.50,From Sam\r\nLlanowar Elves,2,,,,,Only the name is required\r\n','ptcg-import-template.csv','text/csv')}
+function fxGuide(){fxDownload(`Pokemon DeckMaster — bulk import guide
 
 1. Open mtg-import-template.csv in Excel, Google Sheets or Numbers.
 2. Put one card per row. Only "Name" is required.
@@ -486,7 +486,7 @@ You can also paste a plain list instead of using a file, one card per line:
 
 Files exported from Moxfield, Archidekt, ManaBox, Deckbox and MTGGoldfish can be imported as they are.
 Cards you already own get their quantity increased. Nothing is added until you confirm the preview.
-`,'mtg-import-guide.txt','text/plain')}
+`,'ptcg-import-guide.txt','text/plain')}
 function fxExportCSV(){const q=v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':String(v??''),rows=[['Name','Quantity','Set code','Collector number','Finish','Pulled from','Type']];
   D.cards.forEach(c=>{const fm=finMapOf(c);Object.keys(fm).filter(k=>fm[k]>0).forEach(k=>rows.push([c.name,fm[k],c.set||'',c.cn||'',k,c.source&&c.source!=='None'?c.source:'',c.type||'']))});
   fxDownload(rows.map(r=>r.map(q).join(',')).join('\r\n')+'\r\n',`${fxPrefix()}collection_${tsName()}.csv`,'text/csv')}
@@ -701,9 +701,9 @@ function fxPriceRow(c){if(!c||!findCard(c.name))return '';if(!c.price&&!fxHasCop
 const fxTotalTile=()=>{const v=sum(D.cards,fxVal);return v?`<div title="Estimated from Scryfall market prices — only cards with verified artwork are counted"><b>${fxMoney(v)}</b>est. value</div>`:''};
 const fxDeckValue=d=>{const v=sum(d.cards,e=>e.qty*fxEach(findCard(e.name)));return v?`<span>Value ${fxMoney(v)}</span>`:''};
 const FXSORT=[['','Sort: original order'],['new','Sort: newest added first'],['az','Sort: name A → Z'],['za','Sort: name Z → A'],['qty','Sort: most copies first'],['mvlo','Sort: mana value, low → high'],['mvhi','Sort: mana value, high → low'],['prhi','Sort: price, high → low'],['prlo','Sort: price, low → high'],['total','Sort: total value, high → low'],['type','Sort: card type'],['color','Sort: color']];
-const fxSortKey=()=>{if(V.sort==null){try{V.sort=localStorage.getItem('mtg_sort_v1')||''}catch(e){V.sort=''}}return V.sort};
+const fxSortKey=()=>{if(V.sort==null){try{V.sort=localStorage.getItem('ptcg_sort_v1')||''}catch(e){V.sort=''}}return V.sort};
 const fxSortSel=()=>`<select id="fs" aria-label="Sort">${FXSORT.map(([k,l])=>`<option value="${k}" ${fxSortKey()===k?'selected':''}>${l}</option>`).join('')}</select>`;
-function fxSetSort(v){V.sort=v;try{localStorage.setItem('mtg_sort_v1',v)}catch(e){}drawList(true)}
+function fxSetSort(v){V.sort=v;try{localStorage.setItem('ptcg_sort_v1',v)}catch(e){}drawList(true)}
 function fxSort(cs){const k=fxSortKey(),mv=c=>parseFloat(c.cmc)||0,nm=(a,b)=>a.name.localeCompare(b.name);if(!k)return cs;const a=[...cs];
   return k==='new'?a.reverse():k==='az'?a.sort(nm):k==='za'?a.sort((x,y)=>nm(y,x)):k==='qty'?a.sort((x,y)=>y.qty-x.qty||nm(x,y)):k==='mvlo'?a.sort((x,y)=>mv(x)-mv(y)||nm(x,y)):k==='mvhi'?a.sort((x,y)=>mv(y)-mv(x)||nm(x,y)):
     k==='prhi'?a.sort((x,y)=>fxEachAll(y)-fxEachAll(x)||nm(x,y)):k==='prlo'?a.sort((x,y)=>(fxEachAll(x)||1e9)-(fxEachAll(y)||1e9)||nm(x,y)):k==='total'?a.sort((x,y)=>fxValAll(y)-fxValAll(x)||nm(x,y)):k==='type'?a.sort((x,y)=>String(x.type).localeCompare(String(y.type))||nm(x,y)):a.sort((x,y)=>String(x.colors).localeCompare(String(y.colors))||nm(x,y))}
@@ -712,10 +712,10 @@ const fxBadge=c=>'×'+c.qty+(/^(prhi|prlo|total)$/.test(fxSortKey())&&fxValAll(c
 /* ---------- identity: every collection has a permanent ID, a changeable name, and a signing key ----------
    No server: the ID is a random UUID made on the device and stored inside the data, so it travels with backups.
    Share files are signed with a private key that never leaves the app or the owner's own backups. */
-const FX_SITE='https://dakeera.github.io/mtg-collection/';
+const FX_SITE='https://dakeera.github.io/pokemon-collection/';
 const fxUuid=()=>crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=crypto.getRandomValues(new Uint8Array(1))[0]&15;return (c==='x'?r:(r&3|8)).toString(16)});
 function fxCode(uid){try{const hex=String(uid).replace(/[^0-9a-f]/gi,'').slice(0,10);if(hex.length<10)return String(uid).slice(0,9).toUpperCase();const A='0123456789ABCDEFGHJKMNPQRSTVWXYZ';let n=BigInt('0x'+hex),s='';for(let i=0;i<8;i++){s=A[Number(n&31n)]+s;n>>=5n}return s.slice(0,4)+'-'+s.slice(4)}catch(e){return ''}}
-const fxPrefix=()=>(fxSlug(D.owner).replace(/-$/,'')||'mtg')+'_'+(D.uid?fxCode(D.uid)+'_':'');
+const fxPrefix=()=>(fxSlug(D.owner).replace(/-$/,'')||'pokemon')+'_'+(D.uid?fxCode(D.uid)+'_':'');
 const fxSubtle=()=>(window.crypto&&crypto.subtle)||null,FXEC={name:'ECDSA',namedCurve:'P-256'},FXSG={name:'ECDSA',hash:'SHA-256'};
 const fxB64=buf=>{let s='';new Uint8Array(buf).forEach(b=>s+=String.fromCharCode(b));return btoa(s)},fxUnB64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const fxPubId=p=>p?String(p.x)+'.'+String(p.y):'';
@@ -725,7 +725,7 @@ async function fxVerify(text,sig,pub){const s=fxSubtle();if(!s||!sig||!pub)retur
 function fxIdentity(name){if(!D.uid){D.uid=fxUuid();D.created=D.created||today()}if(name!=null)D.owner=name;D.friends=D.friends||[];fxKeys()}
 function fxInitId(){D.friends=D.friends||[];if(!D.uid&&(D.cards.length||D.decks.length))fxIdentity();else if(D.uid&&!D.keys)fxKeys()}
 function fxWelcome(){if(D.uid||D.cards.length||D.decks.length||V.noWelcome)return false;$('#nav').innerHTML='';
-  $('#main').innerHTML=`<div style="max-width:460px;margin:6vh auto 0;text-align:center"><img src="icons/icon-192.png" alt="" style="width:96px;height:96px;border-radius:22px"><h2>Welcome to MtG DeckMaster</h2>
+  $('#main').innerHTML=`<div style="max-width:460px;margin:6vh auto 0;text-align:center"><img src="icons/icon-192.png" alt="" style="width:96px;height:96px;border-radius:22px"><h2>Welcome to Pokemon DeckMaster</h2>
   <p class="mut">Track your Magic cards and decks. Everything stays on this device — there is no account and no login.</p>
   <div class="f" style="text-align:left"><label>Name your collection</label><input id="wname" maxlength="40" placeholder="e.g. Nick’s collection"></div><br><button class="pri big" style="width:100%" onclick="fxStart()">Start my collection</button>
   <p class="mut" style="margin:18px 0 6px">Already have one?</p><label class="btn big" style="display:block">⬆ Restore my backup<input type="file" accept=".json,.sqlite,.db,application/json,application/octet-stream" hidden onchange="fxOpenFile(this.files[0],'restore');this.value=''"></label>
@@ -738,8 +738,8 @@ function fxAsk(title,body,btns){window.FXASK=btns.map(b=>()=>{closeM();b.fn&&b.f
 const fxWho=(name,uid)=>`<b>${esc(name||'(no name)')}</b>${uid?` <span class="mut">· ID ${esc(fxCode(uid))}</span>`:' <span class="mut">· no ID (older file)</span>'}`;
 
 /* ---------- one way in for every file: backup, share file, or someone else's backup ---------- */
-async function fxOpenFile(f,hint){if(!f)return;let j;try{j=await fxReadBackup(f)}catch(e){return toast('That file isn’t a MtG DeckMaster backup or share file')}
-  if(j.kind==='mtg-share')return fxGotShare(j);if(j.xfer)return fxGotDevice(j);return fxGotBackup(j,f,hint)}
+async function fxOpenFile(f,hint){if(!f)return;let j;try{j=await fxReadBackup(f)}catch(e){return toast('That file isn’t a Pokemon DeckMaster backup or share file')}
+  if(j.kind==='ptcg-share')return fxGotShare(j);if(j.xfer)return fxGotDevice(j);return fxGotBackup(j,f,hint)}
 async function fxRestoreAsk(j){let m=`Restore this backup? It replaces everything currently in the app (${D.cards.length} card titles, ${fxPl(D.decks.length,'deck')}).`;
   if(j.updated&&D.updated&&j.updated<D.updated-60000&&D.cards.length)m+=`\n\n⚠ This backup is OLDER than what is in the app now.\nBackup last changed: ${new Date(j.updated).toLocaleString()}\nApp last changed: ${new Date(D.updated).toLocaleString()}\nAnything you changed since then will be lost.`;
   if(await ask(m))fxRestore(j)}
@@ -845,7 +845,7 @@ async function fxGiveApply(i,P,rec,who,nm){const d=D.decks[i],keep=['name','colo
 async function fxShareData(scope,i){const keep=['name','colors','cost','cmc','type','subtype','power','toughness','text','keywords','qty','finish','set','setName','cn','scryId','art','art2','leg','legAt','price','priceAt','verified','custom'];
   let decks=D.decks.map(d=>({name:d.name,format:d.format,commander:d.commander||'',cards:d.cards.map(e=>({name:e.name,qty:e.qty,finish:e.finish||'Normal',...(e.side>0?{side:e.side}:{})})),tokens:d.tokens||[]})),cards=D.cards;
   if(scope==='deck'){decks=[decks[i]];const s=new Set(decks[0].cards.map(e=>norm(e.name)));cards=cards.filter(c=>s.has(norm(c.name)))}
-  const body={kind:'mtg-share',v:1,scope,uid:D.uid,name:D.owner||'Collection',updated:D.updated||Date.now(),pub:D.keys?D.keys.pub:null,cards:cards.map(c=>{const o={};keep.forEach(k=>{if(c[k]!=null)o[k]=c[k]});return o}),decks};
+  const body={kind:'ptcg-share',v:1,scope,uid:D.uid,name:D.owner||'Collection',updated:D.updated||Date.now(),pub:D.keys?D.keys.pub:null,cards:cards.map(c=>{const o={};keep.forEach(k=>{if(c[k]!=null)o[k]=c[k]});return o}),decks};
   const im={};cards.forEach(c=>{if(c.custom&&CIMG[c.name])im[c.name]=CIMG[c.name]});if(Object.keys(im).length)body.customImgs=im;
   const txt=JSON.stringify(body),sig=await fxSign(txt);return JSON.stringify(Object.assign(JSON.parse(txt),{sig}))}
 async function fxSend(text,name){const blob=new Blob([text],{type:'application/json'});
@@ -882,20 +882,20 @@ async function fxShortUrl(url){const api='https://tinyurl.com/api-create.php?url
   /* web fallback when TinyURL doesn't allow browser requests: is.gd via JSONP */
   return await new Promise(res=>{const cb='fxIsgd'+Date.now(),s=document.createElement('script'),done=v=>{delete window[cb];s.remove();res(v)};const t=setTimeout(()=>done(''),12000);
     window[cb]=j=>{clearTimeout(t);done(ok(j&&j.shorturl))};s.onerror=()=>{clearTimeout(t);done('')};s.src='https://is.gd/create.php?format=json&callback='+cb+'&url='+encodeURIComponent(url);document.head.appendChild(s)})}
-async function fxSendLink(d,url,short){const title=fxDeckTitle(d),text=`${title} — a MtG DeckMaster deck`;
+async function fxSendLink(d,url,short){const title=fxDeckTitle(d),text=`${title} — a Pokemon DeckMaster deck`;
   try{if(isNative()&&window.Capacitor.Plugins.Share){await window.Capacitor.Plugins.Share.share({title,text,url,dialogTitle:'Share deck link'});return}
     if(navigator.share){await navigator.share({title,text,url});return}}catch(e){if(e&&(e.name==='AbortError'||/cancel/i.test(String(e.message))))return}
   navigator.clipboard.writeText(url).then(()=>toast(short?'Short link copied — paste it into a message':'Deck link copied — paste it into a message'),()=>askText('Copy this link:',url))}
 async function fxAppLink(i){const d=D.decks[i];fxSendLink(d,fxLinkBase()+'#d='+await fxPackDeck(d),false)}
 async function fxDeckLink(i,tries){tries=tries||0;const d=D.decks[i];if(!D.uid)fxIdentity();
-  const offline=()=>fxAsk('You’re offline',`<p>A short link needs the internet.</p><p class="mut">You can share an <b>app-only link</b> instead: it carries the deck list itself, so it’s longer, but it works without any outside service and opens in MtG DeckMaster (app or web).</p>`,[{t:'🔗 Share app-only link',cls:'pri',fn:()=>fxAppLink(i)},{t:'Cancel'}]);
+  const offline=()=>fxAsk('You’re offline',`<p>A short link needs the internet.</p><p class="mut">You can share an <b>app-only link</b> instead: it carries the deck list itself, so it’s longer, but it works without any outside service and opens in Pokemon DeckMaster (app or web).</p>`,[{t:'🔗 Share app-only link',cls:'pri',fn:()=>fxAppLink(i)},{t:'Cancel'}]);
   if(!navigator.onLine)return offline();
   toast('Making a short link…');const long=fxLinkBase()+'?d='+await fxPackDeck(d),s=await fxShortUrl(long);
   if(s)return fxSendLink(d,s,true);
   if(!navigator.onLine)return offline();
   /* online but no short link: one retry, then the app-only link joins the choices (resets next time Share deck is opened) */
   if(!tries)return fxAsk('Couldn’t make a short link','<p class="mut">The link service (TinyURL) didn’t answer. Try again in a moment, or send the deck as a file.</p>',[{t:'↻ Try again',cls:'pri',fn:()=>fxDeckLink(i,1)},{t:'📄 Send as a file',fn:()=>fxShareFile('deck',i)},{t:'Cancel'}]);
-  fxAsk('Still no short link','<p>The link service still isn’t answering.</p><p class="mut">You can share an <b>app-only link</b> instead: it carries the deck list itself, so it’s longer, but it works without any outside service and opens in MtG DeckMaster (app or web). Or send the deck as a file.</p>',[{t:'🔗 Share app-only link',cls:'pri',fn:()=>fxAppLink(i)},{t:'📄 Send as a file',fn:()=>fxShareFile('deck',i)},{t:'Cancel'}])}
+  fxAsk('Still no short link','<p>The link service still isn’t answering.</p><p class="mut">You can share an <b>app-only link</b> instead: it carries the deck list itself, so it’s longer, but it works without any outside service and opens in Pokemon DeckMaster (app or web). Or send the deck as a file.</p>',[{t:'🔗 Share app-only link',cls:'pri',fn:()=>fxAppLink(i)},{t:'📄 Send as a file',fn:()=>fxShareFile('deck',i)},{t:'Cancel'}])}
 /* A pasted / opened short link: the Android app asks TinyURL where it leads; otherwise the link is opened and comes back through the deck-link page. */
 /* is.gd can tell us where a short link leads (JSONP works in the browser and in the Android app). */
 const fxIsgdLookup=u=>new Promise(res=>{const code=(u.match(/is\.gd\/([A-Za-z0-9_\-]+)/i)||[])[1];if(!code)return res('');const cb='fxIsgdF'+Date.now(),s=document.createElement('script'),done=v=>{delete window[cb];s.remove();res(v||'')};const t=setTimeout(()=>done(''),10000);
@@ -1129,14 +1129,14 @@ function fxMissArtGo(s){const L=(fxMissArt()[s]||[]);if(!L.length)return toast('
 /* ---------- Existing cards: verify the artwork from a “pulled from” source that names a real set ---------- */
 let SV={running:false,msg:'',ok:[],unsure:[]};
 const SV_SKIP=/^(singles?\s+orders?|trade|gift|none|bulk import|deck import:.*)$/i;
-/* WotC sets from Scryfall /sets — cached 7 days on this device (mtg_sets_v1; not collection data, never in backups) */
+/* WotC sets from Scryfall /sets — cached 7 days on this device (ptcg_sets_v1; not collection data, never in backups) */
 let FXSETS=null;const FXSET_NO=['token','memorabilia','promo','alchemy','minigame','treasure_chest','vanguard'];
 const snorm=x=>(' '+String(x||'').toLowerCase().replace(/[’'`]/g,'').replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').trim()+' ').replace(/^ the /,' ');
 function fxSetIdx(s){const al=new Map(),add=(k,x)=>{k=snorm(k);if(k.trim().length<4)return;if(!al.has(k))al.set(k,[]);if(!al.get(k).includes(x))al.get(k).push(x)};
   s.forEach(x=>{add(x.n,x);const m=x.n.match(/^(.+?):\s*(.+)$/),cmd=/\sCommander$/.test(x.n);if(m){add(m[1]+(cmd?' Commander':''),x);if(cmd)add(m[2],x)}});return {s,al}}
-async function fxSets(){if(FXSETS)return FXSETS;try{const c=JSON.parse(localStorage.getItem('mtg_sets_v1')||'null');if(c&&Date.now()-c.t<7*864e5&&c.s&&c.s.length)return FXSETS=fxSetIdx(c.s)}catch(e){}
+async function fxSets(){if(FXSETS)return FXSETS;try{const c=JSON.parse(localStorage.getItem('ptcg_sets_v1')||'null');if(c&&Date.now()-c.t<7*864e5&&c.s&&c.s.length)return FXSETS=fxSetIdx(c.s)}catch(e){}
   const r=await scry('/sets');if(!r||!r.data)return null;const s=r.data.filter(x=>!x.digital&&!FXSET_NO.includes(x.set_type)&&x.name&&x.name.length>=4).map(x=>({c:x.code,n:x.name,t:x.set_type,p:x.parent_set_code||''}));
-  try{localStorage.setItem('mtg_sets_v1',JSON.stringify({t:Date.now(),s}))}catch(e){}return FXSETS=fxSetIdx(s)}
+  try{localStorage.setItem('ptcg_sets_v1',JSON.stringify({t:Date.now(),s}))}catch(e){}return FXSETS=fxSetIdx(s)}
 const fxIsCmdSrc=s=>/commander|precon|\bdeck\b/i.test(s)&&!/booster|bundle|prerelease/i.test(s);
 /* the set named in a “Pulled from” text: longest set name (or short form like “Duskmourn Commander”) found as whole words; a commander-deck source moves to that set’s Commander set */
 function fxSetIn(src,S){const t=snorm(src);let best=null,bl=0;for(const [k,L] of S.al){if(k.length<=bl||!t.includes(k))continue;const ex=L.filter(x=>snorm(x.n)===k),one=ex.length===1?ex[0]:L.length===1?L[0]:null;if(one){best=one;bl=k.length}}
@@ -1187,7 +1187,7 @@ async function fxSrcVerify(auto){if(SV.running||RO)return;if(!navigator.onLine){
   SV.msg=`${stopped?'Paused':'Done'}: ${fxPl(SV.ok.length,'card')} verified from their “Pulled from”, ${SV.unsure.length} left for you to check.${stopped?' Tap the button to check the rest.':''}`;render();
   toast(`✓ Artwork verified for ${fxPl(SV.ok.length,'card')} from their “Pulled from” — details in More → Data check`)}
 const fxBusy=()=>IMP.stage==='work'||(IMP.items||[]).some(x=>x&&x.loading)||A.step==='reading'||!!(A.prints===null&&A.step==='verify');
-function fxSrcAuto(){setTimeout(()=>{try{fxImgKeepSoon()}catch(e){}},3000);try{const c=JSON.parse(localStorage.getItem('mtg_sets_v1')||'null');if(c&&c.s&&!FXSETS)FXSETS=fxSetIdx(c.s)}catch(e){}if(navigator.onLine&&!FXSETS)fxSets().catch(()=>{});setTimeout(()=>{if(!D.srcv4&&!RO&&D.cards.length&&navigator.onLine)fxSrcVerify(true)},5000)}
+function fxSrcAuto(){setTimeout(()=>{try{fxImgKeepSoon()}catch(e){}},3000);try{const c=JSON.parse(localStorage.getItem('ptcg_sets_v1')||'null');if(c&&c.s&&!FXSETS)FXSETS=fxSetIdx(c.s)}catch(e){}if(navigator.onLine&&!FXSETS)fxSets().catch(()=>{});setTimeout(()=>{if(!D.srcv4&&!RO&&D.cards.length&&navigator.onLine)fxSrcVerify(true)},5000)}
 /* Card pictures saved by the service worker (300 MB limit) — ask it for the size / to clear */
 function fxSwMsg(type,x){return new Promise(ok=>{const c=navigator.serviceWorker&&navigator.serviceWorker.controller;if(!c)return ok(null);const ch=new MessageChannel();ch.port1.onmessage=e=>ok(e.data);setTimeout(()=>ok(null),4000);c.postMessage(Object.assign({type},x||{}),[ch.port2])})}
 /* tell the service worker which pictures belong to VERIFIED artwork of cards in the collection — those are kept outside the 300 MB limit */
@@ -1199,10 +1199,10 @@ function fxImgCacheView(){setTimeout(async()=>{const e=$('#imsz'),k=$('#imkp');i
   <div class="kv"><span>Your collection (verified artwork)</span><b id="imkp">…</b></div><div class="kv"><span>Other pictures</span><b><span id="imsz">…</span> of 300 MB</b></div><div class="row"><button onclick="fxImgCacheClear()">Clear other pictures</button></div></div>`}
 async function fxImgCacheClear(){if(!(await ask('Clear the other saved card pictures on this device?\n\nPictures of your verified artwork stay. Your collection isn’t touched — other pictures download again when you look at them.\n\nOK = Clear\nCancel = Keep them')))return;const r=await fxSwMsg('imgclear');render();toast(r&&r.ok?'Saved pictures cleared':'Couldn’t clear them here')}
 /* ---------- Offline card database (optional, off by default): Scryfall's “Oracle cards” bulk file (one entry per card), slimmed down into IndexedDB “mtg_cardsdb”. Used only when Scryfall can't be reached, for name lookups and name suggestions — never for printings, so it can't make a card look like it has only one printing. Turning it off deletes it. Never in backups. ---------- */
-const CDB_KEY='mtg_cardsdb_v1';let CDB_RUN=null;
+const CDB_KEY='ptcg_cardsdb_v1';let CDB_RUN=null;
 const fxCdbMeta=()=>{try{return JSON.parse(localStorage.getItem(CDB_KEY)||'null')}catch(e){return null}};
 const fxCdbSetMeta=m=>{try{m?localStorage.setItem(CDB_KEY,JSON.stringify(m)):localStorage.removeItem(CDB_KEY)}catch(e){}};
-let cdbP=null;const fxCdbOpen=()=>cdbP||(cdbP=new Promise(ok=>{try{const r=indexedDB.open('mtg_cardsdb',2);r.onupgradeneeded=()=>{const db=r.result,s=db.objectStoreNames.contains('c')?r.transaction.objectStore('c'):db.createObjectStore('c',{keyPath:'k'});if(!s.indexNames.contains('fk'))s.createIndex('fk','fk')};r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)}catch(e){ok(null)}}));
+let cdbP=null;const fxCdbOpen=()=>cdbP||(cdbP=new Promise(ok=>{try{const r=indexedDB.open('ptcg_cardsdb',2);r.onupgradeneeded=()=>{const db=r.result,s=db.objectStoreNames.contains('c')?r.transaction.objectStore('c'):db.createObjectStore('c',{keyPath:'k'});if(!s.indexNames.contains('fk'))s.createIndex('fk','fk')};r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)}catch(e){ok(null)}}));
 const cdbKey=n=>String(n||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[’']/g,"'").trim();
 function fxCdbSlim(c){const f=(c.card_faces||[])[0]||{},img=c.image_uris||f.image_uris||{};
   return {k:cdbKey(c.name),fk:cdbKey(c.name.split(' // ')[0]),object:'card',_offline:true,id:c.id,oracle_id:c.oracle_id,name:c.name,mana_cost:c.mana_cost,cmc:c.cmc,type_line:c.type_line,oracle_text:c.oracle_text,power:c.power,toughness:c.toughness,loyalty:c.loyalty,produced_mana:c.produced_mana,colors:c.colors??f.colors,color_identity:c.color_identity,keywords:c.keywords,legalities:c.legalities,set:c.set,set_name:c.set_name,collector_number:c.collector_number,rarity:c.rarity,finishes:c.finishes,prices:c.prices,released_at:c.released_at,prints_search_uri:c.prints_search_uri,image_uris:img.small?{small:img.small,normal:img.normal}:undefined,card_faces:c.card_faces?c.card_faces.map(x=>({name:x.name,mana_cost:x.mana_cost,type_line:x.type_line,oracle_text:x.oracle_text,power:x.power,toughness:x.toughness,image_uris:x.image_uris?{small:x.image_uris.small,normal:x.image_uris.normal}:undefined})):undefined}}
@@ -1215,7 +1215,7 @@ async function fxCdbWifiOk(){const t=await fxConnType();if(t==='wifi'||t==='ethe
 async function fxCdbToggle(on){if(RO)return;
   if(on){if(!navigator.onLine)return toast('You’re offline — connect to the internet first');if(!(await fxCdbWifiOk()))return render();fxCdbSetMeta({on:true});return fxCdbDownload()}
   if(!(await ask('Turn off the offline card database?\n\nThe downloaded file is deleted from this device. Your collection isn’t touched.\n\nOK = Turn off and delete\nCancel = Keep it')))return render();
-  if(CDB_RUN)CDB_RUN.stop=true;const db=await fxCdbOpen();try{db&&db.close()}catch(e){}cdbP=null;await new Promise(ok=>{const r=indexedDB.deleteDatabase('mtg_cardsdb');r.onsuccess=r.onerror=r.onblocked=()=>ok()});fxCdbSetMeta(null);render();toast('Offline card database deleted')}
+  if(CDB_RUN)CDB_RUN.stop=true;const db=await fxCdbOpen();try{db&&db.close()}catch(e){}cdbP=null;await new Promise(ok=>{const r=indexedDB.deleteDatabase('ptcg_cardsdb');r.onsuccess=r.onerror=r.onblocked=()=>ok()});fxCdbSetMeta(null);render();toast('Offline card database deleted')}
 async function fxCdbUpdate(){if(!navigator.onLine)return toast('You’re offline');if(!(await fxCdbWifiOk()))return;fxCdbDownload()}
 async function fxCdbDownload(){if(CDB_RUN)return;const run=CDB_RUN={stop:false,done:0,total:0,bytes:0,size:0};const say=t=>{run.msg=t;const e=$('#cdbmsg');if(e)e.textContent=t};render();
   try{say('Finding the latest card list…');const bd=await scryFetch('/bulk-data');if(!bd)throw new Error('Scryfall didn’t answer');let list=null,raw='';try{raw=await bd.text();list=JSON.parse(raw)}catch(e){}
@@ -1280,7 +1280,7 @@ function fxSrcRenameMap(M,dry){const R={cards:0,acq:0,imports:0,decks:0,tokens:0
   D.decks.forEach(d=>{let hit=false;if(d.srcs)for(const k in d.srcs){const m=d.srcs[k];if(Object.keys(m).some(s=>tg(s))){hit=true;if(!dry){const o={};for(const s in m){const t=tg(s)||s;o[t]=(o[t]||0)+m[s]}d.srcs[k]=o}}}if(hit)R.decks++;
     (d.tokens||[]).forEach(t=>{const x=tg(t.source);if(x){R.tokens++;if(!dry)t.source=x}})});
   (D.swaps||[]).forEach(w=>{if(!Array.isArray(w.row))return;w.row.forEach((v,i)=>{const t=typeof v==='string'&&M.get(v.trim());if(t){R.swaps++;if(!dry)w.row[i]=t}})});
-  if(!dry){try{const ls=localStorage.getItem('mtg_lastsrc_v1');if(ls&&tg(ls))localStorage.setItem('mtg_lastsrc_v1',tg(ls))}catch(e){}FXFIT=null}
+  if(!dry){try{const ls=localStorage.getItem('ptcg_lastsrc_v1');if(ls&&tg(ls))localStorage.setItem('ptcg_lastsrc_v1',tg(ls))}catch(e){}FXFIT=null}
   return R}
 
 /* ---------- More → Tools → “Pulled from” names (owner request): every source with where it's stored, cards, copies and decks; ✎ Rename asks for approval and changes the name everywhere (merging into an existing name asks separately). ---------- */
@@ -1681,20 +1681,20 @@ async function fxCopySet(c,k,p,fin){if(!(await ask(`Use ${p.set_name} (${String(
   logEdit(c.name,`Printing (copy ${k+1})`,old?`${old.setName} #${old.cn} ✓`:'(not verified)',`${p.set_name} #${p.collector_number} ✓`);save();toast(`Copy ${k+1} verified`);fxCopiesOpen(c.name,true)}
 
 
-/* More → Backup → “📂 Open my backups folder”. Android: opens the phone's file manager at Documents/MtG-DeckMaster. Web: a browser can't open folders, so it says where the browser saved them. */
+/* More → Backup → “📂 Open my backups folder”. Android: opens the phone's file manager at Documents/Pokemon-DeckMaster. Web: a browser can't open folders, so it says where the browser saved them. */
 async function fxOpenBkFolder(){
-  if(isNative()){const U=window.Capacitor.Plugins.ApkUpdater;try{if(U&&U.openFolder){const r=await U.openFolder({path:'Documents/MtG-DeckMaster'});
+  if(isNative()){const U=window.Capacitor.Plugins.ApkUpdater;try{if(U&&U.openFolder){const r=await U.openFolder({path:'Documents/Pokemon-DeckMaster'});
       /* the phone's file browser opens inside the folder; tapping a backup hands it back here and it opens like any other file (with the usual checks before restoring) */
       if(r&&r.picked&&r.data){const b=atob(r.data),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);await fxOpenFile(new File([u],r.name||'backup',{type:/\.sqlite$/i.test(r.name||'')?'application/x-sqlite3':'application/json'}))}return}}catch(e){if(e&&/too big|Couldn/.test(String(e.message||e)))return toast(String(e.message||e))}
-    return fxAsk('Open your backups folder','<p>Your manual backups are saved in <b>Documents → MtG-DeckMaster</b> on this phone (automatic backups are in its <b>autosave</b> folder).</p><p class="mut">Open your phone’s <b>Files</b> app and go to Documents → MtG-DeckMaster.</p>',[{t:'OK',cls:'pri'}])}
+    return fxAsk('Open your backups folder','<p>Your manual backups are saved in <b>Documents → Pokemon-DeckMaster</b> on this phone (automatic backups are in its <b>autosave</b> folder).</p><p class="mut">Open your phone’s <b>Files</b> app and go to Documents → Pokemon-DeckMaster.</p>',[{t:'OK',cls:'pri'}])}
   fxAsk('Where your backups are','<p>Your browser saves backup files where it saves downloads — usually the <b>Downloads</b> folder — or wherever you picked in the share sheet (e.g. Google Drive or Files).</p><p class="mut">A web page isn’t allowed to open folders on your device. Open your <b>Files</b> app (iPhone: Files → Downloads, Android: Files → Downloads) to find them. Automatic backups on the web version stay inside the browser — see Automatic backups below.</p>',[{t:'OK',cls:'pri'}])}
 
 
 /* Deck Generator / Optimize: Option A and B fold away; the one you used last stays open (per device) */
-function fxAiOpen(k){let s=null;try{s=localStorage.getItem('mtg_aiopt_v1')}catch(e){}if(!s)s=fxKeyAny()?'b':'a';return s===k?'open':''}
-function fxAiTog(k,open){if(open){try{localStorage.setItem('mtg_aiopt_v1',k)}catch(e){}}}
+function fxAiOpen(k){let s=null;try{s=localStorage.getItem('ptcg_aiopt_v1')}catch(e){}if(!s)s=fxKeyAny()?'b':'a';return s===k?'open':''}
+function fxAiTog(k,open){if(open){try{localStorage.setItem('ptcg_aiopt_v1',k)}catch(e){}}}
 /* Single add: start with the last “Pulled from” used on this device (shown in the dropdowns, easy to change) */
-function fxLastSrcQ(q){let s='';try{s=localStorage.getItem('mtg_lastsrc_v1')||''}catch(e){}if(!s||isCustomSrc(s))return q;const G=srcData(),g=srcGroup(s);
+function fxLastSrcQ(q){let s='';try{s=localStorage.getItem('ptcg_lastsrc_v1')||''}catch(e){}if(!s||isCustomSrc(s))return q;const G=srcData(),g=srcGroup(s);
   if(s==='Singles Orders')return Object.assign(q,{grp:'Singles Orders',sel:'Singles Orders'});if(G[g]&&G[g].includes(s))return Object.assign(q,{grp:g,sel:s});return q}
 /* Decks list: a color strip (the deck's colors — commander identity for commander decks) and a small picture of the commander / main card */
 const FXCOLHEX={W:'#f3ecc8',U:'#2f7fd0',B:'#6d5a78',R:'#d8402f',G:'#2f9a5a'};
@@ -1718,7 +1718,7 @@ function fxFilterPop(){const L=D.cards,cnt=(k,v)=>L.filter(c=>k==='type'?c.type=
 
 /* ---------- send my collection to my other device ---------- */
 async function fxSendDevice(){if(!D.uid)fxIdentity();if(!D.keys)await fxKeys();
-  if(!(await ask('Send your whole collection to another phone, tablet or computer of yours?\n\nThis is a full private backup — it includes the secret key that signs your share files. Only send it to yourself (for example to your own email, Google Drive or Quick Share).\n\nOn the other device: open MtG DeckMaster → More → My profile → “Open a file”, or the welcome screen’s “Restore my backup”.')))return;
+  if(!(await ask('Send your whole collection to another phone, tablet or computer of yours?\n\nThis is a full private backup — it includes the secret key that signs your share files. Only send it to yourself (for example to your own email, Google Drive or Quick Share).\n\nOn the other device: open Pokemon DeckMaster → More → My profile → “Open a file”, or the welcome screen’s “Restore my backup”.')))return;
   const keys=fxKeyAny()&&await ask(`Also send your saved API key${Object.keys(fxKeys0()).length>1?'s':''} (${fxKeyList()})?\n\nOK = yes, so you don’t have to type it on the other device\nCancel = no`);
   const j=Object.assign(JSON.parse(JSON.stringify(D)),{xfer:{from:isNative()?'Android app':(/iPhone|iPad/i.test(navigator.userAgent)?'iPhone / iPad':'web browser'),at:Date.now()}});
   await fxSend(fxWithImgs(j,keys),`${fxPrefix()}to-my-device_${tsName()}.json`);try{localStorage.setItem(BK,today());localStorage.removeItem(DY)}catch(e){}}
@@ -1846,7 +1846,7 @@ function fxFinLabel(p){const f=p.finishes||[],nf=f.includes('nonfoil'),fo=f.incl
   return `<i class="fin ${nf&&only?'n':'f'}">${only&&!nf?t[0]+' only':t.join(' + ')}</i>`}
 
 /* ---------- custom card photos (stored in IndexedDB; ~60 KB JPEG each; included in backups and share files) ---------- */
-const fxIdb=()=>new Promise((ok,no)=>{const r=indexedDB.open('mtg_imgs',1);r.onupgradeneeded=()=>r.result.createObjectStore('i');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const fxIdb=()=>new Promise((ok,no)=>{const r=indexedDB.open('ptcg_imgs',1);r.onupgradeneeded=()=>r.result.createObjectStore('i');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const fxIdbDo=(mode,fn)=>fxIdb().then(db=>new Promise((ok,no)=>{const t=db.transaction('i',mode),r=fn(t.objectStore('i'));t.oncomplete=()=>{db.close();ok(r&&r.result)};t.onerror=()=>{db.close();no(t.error)}}));
 async function fxImgLoad(){try{const keys=await fxIdbDo('readonly',st=>st.getAllKeys()),vals=await fxIdbDo('readonly',st=>st.getAll());keys.forEach((k,n)=>{CIMG[k]=vals[n]});return keys.length}catch(e){return 0}}
 const fxImgPut=(k,v)=>{if(!RO)fxIdbDo('readwrite',st=>st.put(v,k)).catch(()=>toast('Couldn’t save the photo (storage full?)'))};
@@ -1880,7 +1880,7 @@ async function fxOverrideOff(i,inModal){const d=D.decks[i],n=deckIssues(i).lengt
    Android app: checks GitHub Releases (at most once a day, or by hand in More → App updates), downloads the new APK inside the app
    with the local ApkUpdater plugin, then opens Android's own Install screen (Android always asks the user to tap Install).
    Web version: the site updates itself; the app compares the live index.html / features.js with what it loaded and offers a reload. */
-const FX_REL='https://api.github.com/repos/Dakeera/mtg-collection/releases?per_page=10',FX_UPDK='mtg_updchk_v1';
+const FX_REL='https://api.github.com/repos/Dakeera/pokemon-collection/releases?per_page=10',FX_UPDK='ptcg_updchk_v1';
 let UPD=null,UPDST={checked:0,msg:'',busy:false,cur:null,hide:''},WEBUPD=false,WEBH=null;
 const fxUpdP=()=>window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.ApkUpdater;
 async function fxUpdCur(){if(UPDST.cur)return UPDST.cur;try{const i=await window.Capacitor.Plugins.App.getInfo();UPDST.cur={v:i.version,b:parseInt(i.build)||0}}catch(e){UPDST.cur={v:'?',b:0}}return UPDST.cur}
@@ -1895,7 +1895,7 @@ async function fxUpdCheck(manual){if(!isNative())return;UPDST.busy=true;UPDST.ms
   UPDST.busy=false;render()}
 function fxUpdBanner(){if(RO)return '';
   if(isNative()&&UPD&&UPDST.hide!==String(UPD.n)&&V.sub!=='updates')return `<div class="sec" id="updban" style="border:1px solid var(--ac)"><b>⬆ Update 1.${UPD.n} is available</b><p class="mut" style="margin:4px 0">Your collection stays on the phone — updating doesn’t touch it.</p><div class="row" style="margin:0"><button class="pri" onclick="fxUpdRun()">Update now</button><button onclick="UPDST.hide='${UPD.n}';render()">Later</button></div><p class="mut" style="margin:8px 0 0;font-size:12px">Tip: make a backup first, just in case. <button style="padding:3px 9px" onclick="fxUpdBackup()">💾 Back up now</button></p></div>`;
-  if(!isNative()&&WEBUPD&&UPDST.hide!=='web')return `<div class="sec" id="updban" style="border:1px solid var(--ac)"><b>⬆ A new version of MtG DeckMaster is ready</b><p class="mut" style="margin:4px 0">Reload to start using it. Your collection is kept.</p><div class="row" style="margin:0"><button class="pri" onclick="fxWebReload()">Reload now</button><button onclick="UPDST.hide='web';render()">Later</button></div><p class="mut" style="margin:8px 0 0;font-size:12px">Tip: make a backup first, just in case. <button style="padding:3px 9px" onclick="fxUpdBackup()">💾 Back up now</button></p></div>`;
+  if(!isNative()&&WEBUPD&&UPDST.hide!=='web')return `<div class="sec" id="updban" style="border:1px solid var(--ac)"><b>⬆ A new version of Pokemon DeckMaster is ready</b><p class="mut" style="margin:4px 0">Reload to start using it. Your collection is kept.</p><div class="row" style="margin:0"><button class="pri" onclick="fxWebReload()">Reload now</button><button onclick="UPDST.hide='web';render()">Later</button></div><p class="mut" style="margin:8px 0 0;font-size:12px">Tip: make a backup first, just in case. <button style="padding:3px 9px" onclick="fxUpdBackup()">💾 Back up now</button></p></div>`;
   return ''}
 // Backup that doesn't leave the update banner: saves straight away and the banner stays where it is.
 async function fxUpdBackup(){try{await doBackup(false)}catch(e){toast('Backup failed')}}
@@ -1918,7 +1918,7 @@ function fxUpdView(){const c=UPDST.cur;if(!c)fxUpdCur().then(()=>{if(V.sub==='up
   <p class="mut">${esc(UPDST.msg||'The app checks for updates once a day when you open it.')}</p>
   <div class="row"><button class="pri" onclick="fxUpdCheck(true)" ${UPDST.busy?'disabled':''}>${UPDST.busy?'Checking…':'🔄 Check for updates'}</button>${UPD?`<button class="pri" onclick="fxUpdRun()">⬆ Update to 1.${UPD.n}</button>`:''}</div>
   ${UPD?`<p class="mut" style="font-size:12px">Released ${esc(UPD.date)} · ${UPD.size?(UPD.size/1048576).toFixed(1)+' MB':''}. <button style="padding:3px 9px" onclick="fxUpdBackup()">💾 Back up first</button></p>`:''}
-  <details class="g"><summary>How updating works</summary><p class="mut">The app downloads the new version from this project’s GitHub page and opens Android’s install screen — Android always asks you to tap Install; no app can update itself silently. The first time, Android also asks you to allow “Install unknown apps” for MtG DeckMaster. Updates are signed with the same key as your current app, so your collection stays where it is.</p></details>`}
+  <details class="g"><summary>How updating works</summary><p class="mut">The app downloads the new version from this project’s GitHub page and opens Android’s install screen — Android always asks you to tap Install; no app can update itself silently. The first time, Android also asks you to allow “Install unknown apps” for Pokemon DeckMaster. Updates are signed with the same key as your current app, so your collection stays where it is.</p></details>`}
 async function fxWebHash(){const h=[];for(const f of ['index.html','features.js','sim.js']){const r=await fetch(f,{cache:'no-store'});if(!r.ok)throw 0;h.push(await r.text())}const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(h.join('\u0000')));return fxB64(d)}
 async function fxWebCheck(){if(isNative()||WEBUPD||!/^https?:/.test(location.protocol))return;try{const h=await fxWebHash();if(WEBH==null){WEBH=h;return}if(h!==WEBH){WEBUPD=true;render()}}catch(e){}}
 function fxUpdStart(){if(isNative()){const last=+(localStorage.getItem(FX_UPDK)||0);if(Date.now()-last>20*3600e3)setTimeout(()=>fxUpdCheck(false),4000);return}
@@ -1965,7 +1965,7 @@ async function fxCustomSave(){const nm=($('#cn_n').value||'').trim();if(!nm)retu
    Stored in their own storage key, so they are never part of share files. Manual backups and device transfers ask before
    including them; automatic backups always include them. Restoring brings them back only for your own collection
    (same ID) or into an empty app, and never replaces a key already saved on this device. */
-const FXKEY='mtg_aikeys_v1',FXKEYREM='mtg_aikeyrem_v1';let FXBKKEYS=false;
+const FXKEY='ptcg_aikeys_v1',FXKEYREM='ptcg_aikeyrem_v1';let FXBKKEYS=false;
 const fxKeys0=()=>{try{return JSON.parse(localStorage.getItem(FXKEY)||'{}')||{}}catch(e){return {}}};
 const fxKeyRem=()=>{try{return localStorage.getItem(FXKEYREM)!=='0'}catch(e){return false}};
 const fxKeyAny=()=>Object.values(fxKeys0()).some(Boolean);
@@ -1980,8 +1980,8 @@ function fxKeysIn(j,adopt){const k=j&&j.aiKeys;if(j)delete j.aiKeys;if(!k||!adop
 /* ---------- models: list the ones this API key can use ---------- */
 const fxElapsed=t0=>{const s=Math.round((Date.now()-(t0||G.t0||Date.now()))/1000);return s<60?s+' s':Math.floor(s/60)+' min '+(s%60)+' s'};
 const FXMODELPREF={anthropic:[/sonnet/,/haiku/,/opus/],openai:[/^gpt-[\d.]+-mini/,/^gpt-[\d.]+$/,/^gpt/,/^o\d/],gemini:[/flash(?!-lite)/,/flash-lite/,/pro/]};
-function fxModelSave(){try{const o=JSON.parse(localStorage.getItem('mtg_aimodel_v1')||'{}');o[G.prov]=G.model.trim();localStorage.setItem('mtg_aimodel_v1',JSON.stringify(o))}catch(e){}}
-function fxModelLoad(){try{const o=JSON.parse(localStorage.getItem('mtg_aimodel_v1')||'{}');if(o[G.prov])G.model=o[G.prov]}catch(e){}}
+function fxModelSave(){try{const o=JSON.parse(localStorage.getItem('ptcg_aimodel_v1')||'{}');o[G.prov]=G.model.trim();localStorage.setItem('ptcg_aimodel_v1',JSON.stringify(o))}catch(e){}}
+function fxModelLoad(){try{const o=JSON.parse(localStorage.getItem('ptcg_aimodel_v1')||'{}');if(o[G.prov])G.model=o[G.prov]}catch(e){}}
 async function fxLoadModels(){const key=AIKEY.trim();if(!key)return toast('Type your API key first');G.mload=true;G.mmsg='';render();let ids=[];
   try{let r,j;
     if(G.prov==='anthropic'){r=await fetch('https://api.anthropic.com/v1/models?limit=100',{headers:{'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}});j=await r.json();ids=(j.data||[]).map(m=>m.id)}
