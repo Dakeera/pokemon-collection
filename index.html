@@ -117,6 +117,7 @@ details.g{background:var(--card);border-radius:10px;padding:10px 12px;margin:8px
 .acw{position:relative;display:block;min-width:0}.acw>input{width:100%;padding-right:38px}.acw>textarea{width:100%;padding-right:38px}.acw.ta .acx{top:8px;transform:none}.acw .acx{display:none;position:absolute;right:4px;top:50%;transform:translateY(-50%);width:30px;height:30px;padding:0;border:0;border-radius:50%;background:none;color:var(--mut);font-size:15px}.acw.has .acx{display:block}.acbox div{padding:11px 12px;border-bottom:1px solid #2f2742;cursor:pointer;color:var(--tx)}.acbox div:last-child{border-bottom:0}.acbox div:active{background:#3a3150}
 .ovtag{margin-top:4px;padding:3px 9px;font-size:12px;border-radius:8px;background:#4a1818;border:1px solid #c0392b;color:#ff8a80}.ovtag.w{background:#4a2a10;border-color:#f39c12;color:#ffc56b}.ovtag.g{background:transparent;border-color:#555;color:var(--mut)}
 .ovbox{background:#4a1818;border:1px solid #c0392b;border-radius:10px;padding:10px;margin:8px 0}
+.srtag{position:absolute;right:6px;bottom:6px;z-index:2;background:linear-gradient(90deg,#f7d774,#e0a526);color:#2a1a00;font-size:9px;font-weight:800;letter-spacing:.05em;padding:2px 5px;border-radius:5px}
 .cst{position:absolute;left:6px;top:6px;background:#6b3fc4;color:#fff;font-size:9px;font-weight:700;letter-spacing:.05em;padding:2px 5px;border-radius:5px}
 .isb{padding:2px 8px;font-size:11px;background:#5a3a10;border:1px solid #f39c12;color:#ffd08a;border-radius:8px;margin-left:4px}.isd{flex-basis:100%;font-size:13px;background:#2a2033;border-radius:8px;padding:4px 10px;margin-top:6px}.isd p{margin:6px 0}
 #stcover{position:fixed;top:0;left:0;right:0;height:var(--st);background:var(--bg);z-index:25;pointer-events:none}
@@ -138,7 +139,6 @@ details.g{background:var(--card);border-radius:10px;padding:10px 12px;margin:8px
 <div id="prog"></div><div id="stcover"></div><button id="totop" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ Top</button><div id="main">Loading…</div><nav id="nav"></nav>
 <div id="modal" class="modal"><div class="sheet"><button class="x" onclick="tryClose()">✕</button><div id="mbody"></div></div></div><div id="toast"></div>
 <script src="tcgdex.js"></script>
-<script src="sim.js"></script>
 <script src="features.js"></script>
 <script>
 /* ---------- In-app confirmation / question window (replaces the phone's plain OK/Cancel boxes; same on web and Android) ----------
@@ -163,7 +163,7 @@ function askBox(msg,input,def){
 var ask=m=>askBox(m,false),askText=(m,d)=>askBox(m,true,d);
 
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const NS='';const LS='ptcg_state_v1'+NS,AS='ptcg_art_v1'+NS,BK='ptcg_backup_v1'+NS,DY='ptcg_dirty_v1'+NS;const EMPTY={cards:[],decks:[],swaps:[],matchups:[],sleeves:['Pink','Purple','Light Pink','Light Blue','Blue','Red','Light Green','Green','Yellow','Orange','White','Black'].map(color=>({color,total:0,deck:'',inUse:0}))};
+const NS='';const LS='ptcg_state_v1'+NS,AS='ptcg_art_v1'+NS,BK='ptcg_backup_v1'+NS,DY='ptcg_dirty_v1'+NS;const EMPTY={cards:[],decks:[],swaps:[],sleeves:['Pink','Purple','Light Pink','Light Blue','Blue','Red','Light Green','Green','Yellow','Orange','White','Black'].map(color=>({color,total:0,deck:'',inUse:0}))};
 let IDX=null,D,A={step:'start'},PD='',ART={},ART2={},FACE=false;try{ART=JSON.parse(localStorage.getItem(AS)||'{}')}catch(e){}try{ART2=JSON.parse(localStorage.getItem(AS+'_b')||'{}')}catch(e){}
 const V={view:'collection',q:'',type:'',color:'',deck:null,sub:''};
 const persist=()=>{if(RO)return;try{localStorage.setItem(LS,JSON.stringify(D))}catch(e){toast('Storage full — export a backup!')}};
@@ -211,7 +211,7 @@ const ESYM={G:['#3f9d47','Grass'],R:['#e0482f','Fire'],W:['#2f8be0','Water'],L:[
 const symImg=k=>{const e=ESYM[String(k).toUpperCase()];return e?`<span class="sym esym" title="${e[1]}" style="background:${e[0]};color:${k==='L'||k==='C'?'#222':'#fff'}">${esc(k)}</span>`:`<span class="sym">{${esc(k)}}</span>`};
 const symHtml=t=>esc(nzs(t)).replace(/\{([^}]+)\}/g,(m,k)=>symImg(k));
 const nzs=t=>String(t??'')==='None'?'':String(t??'');
-const CNAME={White:'W',Blue:'U',Black:'B',Red:'R',Green:'G',Colorless:'C'};
+const CNAME=Object.fromEntries(Object.entries(ESYM).map(([k,v])=>[v[1],k])); /* Pokémon type name → energy letter (Fire → R) */
 const colHtml=t=>{const p=String(t||'').split(/[\/,]\s*/).map(x=>x.trim()).filter(Boolean);return p.length&&p.every(x=>CNAME[x])?p.map(x=>symImg(CNAME[x])).join(''):esc(t)};
 const costHtml=t=>{t=nzs(t);if(!t)return '';if(!/[{}]/.test(t)&&/^(\d+|[WUBRGCXS])+$/.test(t))t=(t.match(/\d+|[WUBRGCXS]/g)||[]).map(x=>'{'+x+'}').join('');return symHtml(t)};
 const noEmoji=s=>String(s??'').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,'').replace(/\s+/g,' ').trim();
@@ -287,32 +287,37 @@ async function fetchArt(){
   saveArt();$('#prog').textContent='';render();
 }
 
-/* ---------- format legality (from Scryfall, which follows Wizards' official banned/restricted lists) ---------- */
-const FMTS=[['standard','Standard'],['pioneer','Pioneer'],['modern','Modern'],['legacy','Legacy'],['vintage','Vintage'],['commander','Commander'],['oathbreaker','Oathbreaker'],['brawl','Brawl'],['standardbrawl','Standard Brawl'],['pauper','Pauper'],['paupercommander','Pauper Commander'],['historic','Historic'],['timeless','Timeless'],['alchemy','Alchemy'],['gladiator','Gladiator'],['penny','Penny Dreadful'],['duel','Duel Commander'],['oldschool','Old School'],['premodern','Premodern'],['predh','PreDH'],['future','Future Standard']];
+/* ---------- format legality (from TCGdex: Standard = current regulation marks, Expanded = Black & White onward, minus the banned list) ---------- */
+const FMTS=[['standard','Standard'],['expanded','Expanded']];
 const legOf=l=>{const o={};FMTS.forEach(([k])=>{const v=l&&l[k];if(v==='legal')o[k]='l';else if(v==='banned')o[k]='b';else if(v==='restricted')o[k]='r'});return o};
 let LEGBUSY=false;
 async function fetchLegal(onProg,onlyMissing,list){
-  if(LEGBUSY||!D)return true;const stale=c=>onlyMissing?(!c.leg||!c.ci)&&!c.legMiss:!c.leg||!c.ci||!c.legAt||(Date.now()-new Date(c.legAt))>14*864e5,todo=(list||D.cards).filter(c=>isReal(c)&&!c.custom&&stale(c));if(!todo.length)return true;
-  LEGBUSY=true;const names=[...new Set(todo.map(c=>front(c.name)))];let ok=true;
-  try{for(let i=0;i<names.length;i+=75){onProg&&onProg(i,names.length);
-    const r=await scryFetch('https://api.scryfall.com/cards/collection',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({identifiers:names.slice(i,i+75).map(name=>({name}))})});
-    if(!r||!r.ok)throw 0;const j=await r.json(),m=new Map((j.data||[]).map(c=>[norm(front(c.name)),legOf(c.legalities)])),ci=new Map((j.data||[]).map(c=>[norm(front(c.name)),c.color_identity||[]]));
-    const asked=new Set(names.slice(i,i+75).map(norm));todo.forEach(c=>{const l=m.get(norm(front(c.name)));if(l){c.leg=l;c.legAt=today();c.ci=ci.get(norm(front(c.name)));delete c.legMiss}else if(asked.has(norm(front(c.name))))c.legMiss=today()});persist()}onProg&&onProg(names.length,names.length)}catch(e){ok=false}
+  if(LEGBUSY||!D)return true;const stale=c=>onlyMissing?(!c.leg||!c.pk)&&!c.legMiss:!c.leg||!c.pk||!c.legAt||(Date.now()-new Date(c.legAt))>14*864e5,todo=(list||D.cards).filter(c=>isReal(c)&&!c.custom&&stale(c));if(!todo.length)return true;
+  LEGBUSY=true;let ok=true;
+  /* A Pokémon with a verified printing is checked by that printing (two Pokémon with the same name can be different cards with different regulation marks);
+     everything else by name (newest printing: Trainers and Energy are legal through any reprint). This also refreshes the card's Pokémon details (HP, stage, …). */
+  const byPrint=c=>!!(c.verified&&c.scryId&&fxGrp(c)==='Pokémon'),key=c=>byPrint(c)?'#'+c.scryId:norm(front(c.name));
+  const asks=[...new Map(todo.map(c=>[key(c),byPrint(c)?{id:c.scryId,name:front(c.name)}:{name:front(c.name)}])).entries()];
+  try{for(let i=0;i<asks.length;i+=75){onProg&&onProg(i,asks.length);const ch=asks.slice(i,i+75);
+    const r=await scryFetch('https://api.scryfall.com/cards/collection',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({identifiers:ch.map(x=>x[1])})});
+    if(!r||!r.ok)throw 0;const j=await r.json(),byId=new Map(),byN=new Map();(j.data||[]).forEach(x=>{byId.set('#'+x.id,x);if(!byN.has(norm(front(x.name))))byN.set(norm(front(x.name)),x)});
+    const asked=new Set(ch.map(x=>x[0]));todo.forEach(c=>{const k=key(c);if(!asked.has(k))return;const x=byId.get(k)||byN.get(norm(front(c.name)));
+      if(x){c.leg=legOf(x.legalities);c.legAt=today();c.ci=x.color_identity||[];fxPokeSet(c,x);delete c.legMiss}else c.legMiss=today()});persist()}onProg&&onProg(asks.length,asks.length)}catch(e){ok=false}
   if(ok)try{for(const c of todo.filter(c=>c.legMiss&&!c.legSugTried).slice(0,25)){c.legSugTried=today();const x=await scry('/cards/named?fuzzy='+encodeURIComponent(front(c.name)));if(x&&x.object==='card'&&norm(x.name)!==norm(c.name))c.legSug=x.name}persist()}catch(e){}
   LEGBUSY=false;return ok}
 // Before building a legality-filtered deck: load any missing legality data right now, with a progress screen, so no card is left out.
 async function ensureLegal(list){
-  const miss=()=>(list||D.cards).filter(c=>isReal(c)&&(!c.leg||!c.ci)&&!c.legMiss).length;if(!miss())return true;
+  const miss=()=>(list||D.cards).filter(c=>isReal(c)&&!c.custom&&(!c.leg||!c.pk)&&!c.legMiss).length;if(!miss())return true;
   const ov=document.createElement('div');ov.id='legload';ov.style.cssText='position:fixed;inset:0;background:#000d;z-index:90;display:flex;align-items:center;justify-content:center;padding:20px';
-  ov.innerHTML='<div class="sheet" style="margin:0;width:100%;max-width:420px"><h3 style="margin-top:0">Loading format legality…</h3><p class="mut" id="lgt">Getting ban lists for your cards so none are left out.</p><div style="height:12px;background:var(--card2);border-radius:8px;overflow:hidden"><div id="lgb" style="height:100%;width:3%;background:var(--ac);transition:width .3s"></div></div></div>';document.body.appendChild(ov);
+  ov.innerHTML='<div class="sheet" style="margin:0;width:100%;max-width:420px"><h3 style="margin-top:0">Loading format legality…</h3><p class="mut" id="lgt">Getting Standard and Expanded legality for your cards so none are left out.</p><div style="height:12px;background:var(--card2);border-radius:8px;overflow:hidden"><div id="lgb" style="height:100%;width:3%;background:var(--ac);transition:width .3s"></div></div></div>';document.body.appendChild(ov);
   while(LEGBUSY)await new Promise(r=>setTimeout(r,300));
   const ok=await fetchLegal((d,t)=>{const b=$('#lgb'),x=$('#lgt');if(b)b.style.width=Math.max(3,Math.round(d/t*100))+'%';if(x)x.textContent=`Checked ${d} of ${t} card names…`},true,list);
   ov.remove();const m=(list||D.cards).filter(c=>isReal(c)&&!c.leg&&c.legMiss).length;if(!ok){if(Date.now()-(window.LEGTOAST||0)>120000){window.LEGTOAST=Date.now();toast("Offline — format rules couldn’t be checked yet")}return false}
   if(m&&!list)toast(`${m} card${m>1?'s':''} couldn't be matched online and will be left out`);return true}
 function legalBox(c){if(!isReal(c)||!findCard(c.name))return '';const L=c.leg;
   if(!L)return '<div class="sec"><h4>Format legality</h4><span class="mut">Loads from TCGdex when you are online — reopen this card in a moment.</span></div>';
-  const g=(code,neg)=>FMTS.filter(([k])=>neg?!L[k]:L[k]===code).map(([,n])=>n),b=g('b'),r=g('r'),l=g('l'),n=g(null,true),row=(t,a,col)=>a.length?`<div class="kv"><span>${t}</span><b style="${col?'color:'+col:''}">${esc(a.join(', '))}</b></div>`:'';
-  return `<div class="sec"><h4>Format legality</h4>${b.length||r.length?'':'<div style="margin-bottom:6px">Not banned or restricted in any format.</div>'}${row('Banned in',b,'#ff6b6b')}${row('Restricted to 1 copy in',r,'#f39c12')}${row('Legal in',l)}${n.length?`<details class="legmore"><summary class="mut" style="font-size:13px;margin-top:6px">Show all formats (${n.length} not legal)</summary>${row('Not legal in',n,'var(--mut)')}</details>`:''}<p class="mut" style="margin:8px 0 0;font-size:12px">From TCGdex, which follows Wizards’ official lists. Checked ${esc(c.legAt||'')}.</p></div>`}
+  const row=(k,n)=>`<div class="kv"><span>${n}</span><b style="color:${L[k]==='l'?'#4cd07d':'var(--mut)'}">${L[k]==='l'?'✓ Legal':'Not legal'}</b></div>`;
+  return `<div class="sec"><h4>Format legality</h4>${row('standard','Standard')}${row('expanded','Expanded')}${c.reg?`<div class="kv"><span>Regulation mark</span><b>${esc(c.reg)}</b></div>`:''}<p class="mut" style="margin:8px 0 0;font-size:12px">${fxGrp(c)==='Pokémon'?'For a Pokémon, legality follows the printing you own (its regulation mark, the letter at the bottom left of the card). ':'Trainers and Energy are legal when any printing with the same name and text is legal. '}From TCGdex. Checked ${esc(c.legAt||'')}.</p></div>`}
 /* ---------- shell ---------- */
 const NAV=[['collection','icons/nav-collection.png','Collection'],['decks','icons/nav-decks.svg','Decks'],['add','icons/nav-add.svg','Add card'],['ai','icons/nav-generate-orb.svg','Deck Generator'],['more','icons/nav-more.svg','More']];
 function render(){
@@ -336,16 +341,16 @@ document.addEventListener('click',e=>{const t=e.target;let b;
   if(b=t.closest('[data-card]'))return showCard(b.dataset.card);if(b=t.closest('[data-dcd]'))return dcDetail(+b.dataset.dcd);if(t.id==='modal')tryClose()});
 
 /* ---------- collection ---------- */
-const tile=(c,badge='',ctl='')=>`<div class="tile" data-card="${esc(c.name)}"><div class="art${fxHasFoil(c)?' foil':''}">${fxHasFoil(c)?'<span class="foiltag">✦ HOLO</span>':''}${imgTag(c.name)||`${fxPh(c)}`}${(s=>s==='all'?'<span class="vf" title="Artwork verified for every copy">✓</span>':s==='some'?'<span class="vf sv" title="Artwork verified for some copies">✓</span>':'')(fxVerState(c))}${c.custom?'<span class="cst">CUSTOM</span>':''}${badge?`<span class="badge">${badge}</span>`:''}</div><div class="nm">${esc(c.name)}</div>${ctl}</div>`;
+const tile=(c,badge='',ctl='')=>`<div class="tile" data-card="${esc(c.name)}"><div class="art${fxHasFoil(c)?' foil':''}">${fxHasFoil(c)?'<span class="foiltag">✦ HOLO</span>':''}${fxSpecialTag(c)}${imgTag(c.name)||`${fxPh(c)}`}${(s=>s==='all'?'<span class="vf" title="Artwork verified for every copy">✓</span>':s==='some'?'<span class="vf sv" title="Artwork verified for some copies">✓</span>':'')(fxVerState(c))}${c.custom?'<span class="cst">CUSTOM</span>':''}${badge?`<span class="badge">${badge}</span>`:''}</div><div class="nm">${esc(c.name)}</div>${ctl}</div>`;
 function vCollection(m){
-  const tot=sum(D.cards),toks=sum(D.cards.filter(c=>c.type==='Token')),val=sum(D.cards,fxVal),nf=(V.type?1:0)+(V.color?1:0)+(fxSortKey()?1:0);
+  const tot=sum(D.cards),toks=sum(D.cards.filter(c=>c.type==='Token')),val=sum(D.cards,fxVal),nf=fxFiltN()+(fxSortKey()?1:0);
   m.innerHTML=`${D.owner&&!RO?`<h2 style="margin:0 0 4px">${esc(D.owner)}</h2>`:''}<div class="statline"><span><b>${tot}</b> cards</span><span><b>${D.cards.length}</b> titles</span>${toks?`<span><b>${toks}</b> tokens</span>`:''}${val?`<span title="Estimated from TCGdex market prices — only cards with verified artwork are counted"><b>${fxMoney(val)}</b> est. value</span>`:''}</div>
-  <div class="bar"><div class="brow"><span class="qw"><input id="q" type="search" placeholder="Search name or rules text…" value="${esc(V.q)}"><button type="button" class="qx2" id="qx" aria-label="Clear search">✕</button></span><button type="button" id="ff" class="${nf?'pri':''}" style="flex:0 0 auto">⚙ Filter &amp; sort${nf?` (${nf})`:''}</button></div>${nf?`<div class="fchips">${V.type?`<span>${esc(V.type==='__custom'?'★ Custom cards':V.type==='__unknown'?'? Not found on TCGdex':V.type)} <button onclick="V.type='';render()" aria-label="Remove">✕</button></span>`:''}${V.color?`<span>${esc(V.color)} <button onclick="V.color='';render()" aria-label="Remove">✕</button></span>`:''}${fxSortKey()?`<span>${esc((FXSORT.find(x=>x[0]===fxSortKey())||['',''])[1].replace(/^Sort: /,''))} <button onclick="fxSetSort('');render()" aria-label="Remove">✕</button></span>`:''}</div>`:''}</div><div id="list" class="grid"></div>`;
+  <div class="bar"><div class="brow"><span class="qw"><input id="q" type="search" placeholder="Search name, attack or ability…" value="${esc(V.q)}"><button type="button" class="qx2" id="qx" aria-label="Clear search">✕</button></span><button type="button" id="ff" class="${nf?'pri':''}" style="flex:0 0 auto">⚙ Filter &amp; sort${nf?` (${nf})`:''}</button></div>${nf?`<div class="fchips">${V.type?`<span>${esc(V.type==='__custom'?'★ Custom cards':V.type==='__unknown'?'? Not found on TCGdex':V.type)} <button onclick="V.type='';render()" aria-label="Remove">✕</button></span>`:''}${fxFiltChips()}${fxSortKey()?`<span>${esc((FXSORT.find(x=>x[0]===fxSortKey())||['',''])[1].replace(/^Sort: /,''))} <button onclick="fxSetSort('');render()" aria-label="Remove">✕</button></span>`:''}</div>`:''}</div><div id="list" class="grid"></div>`;
   $('#q').oninput=e=>{V.q=e.target.value;clearTimeout(V.qt);V.qt=setTimeout(()=>drawList(true),140)};$('#qx').onclick=()=>{V.q='';$('#q').value='';drawList(true)};$('#ff').onclick=()=>fxFilterPop();drawList();
 }
 function drawList(jump){
   if(V.view!=='collection'||!$('#list'))return;const q=V.q.toLowerCase();
-  const cs=fxSort(D.cards.filter(c=>(!q||c.name.toLowerCase().includes(q)||c.text.toLowerCase().includes(q))&&(!V.type||(V.type==='__custom'?c.custom:V.type==='__unknown'?c.legMiss&&!c.custom:c.type===V.type))&&(!V.color||c.colors.includes(V.color))));
+  const cs=fxSort(D.cards.filter(c=>fxFilt(c,q)));
   if(jump||!V.lim)V.lim=150;const lim=V.lim;
   $('#list').innerHTML=(cs.slice(0,lim).map(c=>tile(c,fxBadge(c))).join('')+(cs.length>lim?`<p class="mut" id="more" style="grid-column:1/-1;text-align:center;padding:10px">Showing ${lim} of ${cs.length} — keep scrolling for more</p>`:''))||`<p class="mut">${D.cards.length?'No cards match.':'Your collection is empty. Use the Add card tab to scan or search for your first card, or restore a backup in More → Backup.'}</p>`;
   if(jump){const l=$('#list'),bar=document.querySelector('.bar');if(l&&bar){const top=bar.getBoundingClientRect().bottom+6,r=l.getBoundingClientRect().top;if(r<top)scrollTo(0,Math.max(0,scrollY+r-top))}}
@@ -359,15 +364,15 @@ function showCard(name,keep){
   const c=findCard(name)||{name,colors:'',type:'',subtype:'',text:'',qty:0,source:'',finish:''},u=usage(c.name),has=v=>v&&v!=='None';
   const acq=D.acq.filter(a=>norm(a.name)===norm(c.name)),real=isReal(c)&&findCard(c.name),kv=(k,v)=>`<div class="kv"><span>${k}</span><b>${v}</b></div>`;
   const btn=real&&c.custom?`<button class="artbtn" title="Add or change this card's picture" data-cart="${esc(c.name)}">🎨</button>`:real?(['all','some'].includes(fxVerState(c))?`<button class="vfbtn${fxVerState(c)==='some'?' sv':''}" title="${fxVerState(c)==='some'?'Some copies verified — tap to see them':'Artwork verified — tap to change'}" data-vf="${esc(c.name)}">✓</button>`:`<button class="artbtn" title="Change artwork / printing" data-art="${esc(c.name)}">🎨</button>`):'';
-  const tags=[c.custom&&{h:'<b style="color:#c39bff">★ Custom card</b>'},c.type,has(c.subtype)&&c.subtype,has(c.colors)&&!(has(c.cost)&&/\{[^}]*[WUBRG][^}]*\}/.test(c.cost))&&{h:colHtml(c.colors)},has(c.cost)&&{h:costHtml(c.cost)},has(c.cmc)&&'MV '+c.cmc,has(c.power)&&`${c.power}/${c.toughness}`].filter(Boolean);
+  const sp=fxSpecial(c),tags=[c.custom&&{h:'<b style="color:#c39bff">★ Custom card</b>'},c.type,has(c.subtype)&&c.subtype,has(c.colors)&&{h:colHtml(c.colors)},c.hp&&c.hp+' HP',c.evo&&'Evolves from '+c.evo,c.reg&&'Regulation '+c.reg,c.ace&&{h:'<b style="color:#ff9f43">ACE SPEC</b>'},c.radiant&&{h:'<b style="color:#ffd84d">Radiant</b>'},sp&&{h:`<b style="color:var(--gold)">★ ${esc(sp)}</b>`}].filter(Boolean);
   openM(`<div class="cp"><div class="frame${fxHasFoil(c)?' foil':''}">${imgTag(c.name,`data-zoom="${esc(c.name)}"`,true)||`${fxPh(c)}`}${btn}</div>
   <p class="hint mut">${fxCopiesOn(c)?`Tap the card to see your ${c.qty} copies and their artwork`:artOf(c.name)?'Tap the card to view it full screen':''}</p>${backUrl(c.name)?`<button class="flipbtn" data-flip="${esc(c.name)}">↻ Show back</button>`:''}
   <h2>${esc(c.name)}</h2><div class="tags">${tags.map(x=>`<span>${x.h!==undefined?x.h:esc(x)}</span>`).join('')}</div>
   ${c.leg||!has(c.legal)||/^None/.test(c.legal)?'':`<div class="warn">${esc(c.legal)}</div>`}
   ${has(c.text)||has(c.keywords)?`<div class="sec"><h4>Rules</h4>${has(c.text)?`<pre>${symHtml(c.text)}</pre>`:''}${has(c.keywords)?`<p class="mut" style="margin:8px 0 0">${esc(c.keywords)}</p>`:''}</div>`:''}${fxKwBox(c)}
-  ${fxUnknownBox(c)}${c.custom?'':legalBox(c)}
+  ${fxDexBtn(c)}${fxUnknownBox(c)}${c.custom?'':legalBox(c)}
   <div class="sec"><h4>My collection</h4>${kv('Owned',c.qty)}${has(c.finish)?kv('Finish',esc(c.finish)):''}${c.custom||fxBasic(c)?'':kv('Printing',fxCopiesOn(c)?fxCopiesRow(c):c.set&&c.verified?`${esc(c.setName||'')} · ${esc(c.set.toUpperCase())} #${esc(c.cn||'')} <span style="color:var(--gold)">✓ verified</span>`:'<span class="mut">not verified yet — tap 🎨 to choose your artwork</span>')}${fxPriceRow(c)}</div>
-  ${fxSrcBox(c)}
+  ${fxCondBox(c)}${fxSrcBox(c)}
   <div class="sec"><h4>In decks</h4>${u.length?u.map(x=>{const a=x.d.srcs&&x.d.srcs[norm(c.name)],lo=loanedIn(x.d.name,c.name),ms=x.d.miss?fxMissQ(x.d,c.name):0,parts=(a?Object.keys(a).map(s=>`${a[s]} from ${esc(s)}`):[]).concat(lo?[`${lo} borrowed from another deck`]:[]);return kv(esc(x.d.name),'×'+x.q+(parts.length?`<br><span class="mut" style="font-size:12px;font-weight:400">${parts.join(' · ')}</span>`:''))}).join(''):'<span class="mut">Not in any deck</span>'}</div>
   ${acq.length?`<div class="sec"><h4>Added in app</h4>${acq.map(a=>kv(esc(a.date),`${esc(a.source)} ×${a.qty}`)).join('')}</div>`:''}
   ${findCard(c.name)?`<div class="sec"><div class="kv"><span>Copies owned</span><b style="display:flex;align-items:center;gap:12px"><button class="qb" data-q="-1" data-qn="${esc(c.name)}">−</button>${c.qty}<button class="qb" data-q="1" data-qn="${esc(c.name)}">＋</button></b></div></div>`:''}
@@ -478,8 +483,8 @@ const actLoans=()=>((D&&D.loans)||[]).filter(l=>l.status==='active');
 const loanedOut=(deck,card)=>sum(actLoans().filter(l=>l.from===deck&&(card==null||norm(l.card)===norm(card))),l=>l.qty);
 const loanedIn=(deck,card)=>sum(actLoans().filter(l=>l.to===deck&&(card==null||norm(l.card)===norm(card))),l=>l.qty);
 const physInDecks=name=>sum(usage(name))-sum(actLoans().filter(l=>norm(l.card)===norm(name)),l=>l.qty);
-const freeCopies=c=>c.type==='Basic Land'?c.qty:Math.max(0,c.qty-physInDecks(c.name));
-const takeable=(c,deck)=>c.type==='Basic Land'?0:Math.max(0,sum(usage(c.name).filter(x=>x.d.name===deck),x=>x.q)-loanedOut(deck,c.name));
+const freeCopies=c=>fxBasic(c)?c.qty:Math.max(0,c.qty-physInDecks(c.name));
+const takeable=(c,deck)=>fxBasic(c)?0:Math.max(0,sum(usage(c.name).filter(x=>x.d.name===deck),x=>x.q)-loanedOut(deck,c.name));
 function planCard(c,want,allowed){const fr=Math.min(want,freeCopies(c));let left=want-fr;const from=[];
   allowed.map(n=>({n,t:takeable(c,n)})).filter(x=>x.t>0).sort((a,b)=>b.t-a.t).forEach(x=>{if(left<=0)return;const k=Math.min(left,x.t);from.push({deck:x.n,q:k});left-=k});
   return {free:fr,from,short:left,got:want-left}}
@@ -513,7 +518,7 @@ async function addToDeck(i,name,n,ok,side){
   if(DRAFT&&DRAFT.deck===i&&fxDraftDirty())return fxDraftChg(i,name,n,false,side);DRAFT=null;
   if(side&&fxSideN(D.decks[i].cards)+n>FXSIDEMAX)return toast(`The side deck of ${D.decks[i].name} is full (${FXSIDEMAX} cards)`);
   const d=D.decks[i],c=findCard(name);let plan=null;
-  if(c&&c.type!=='Basic Land'&&n>freeCopies(c)){
+  if(c&&!fxBasic(c)&&n>freeCopies(c)){
     plan=planCard(c,n,D.decks.filter(x=>x!==d).map(x=>x.name));const from=plan.from.map(x=>`${x.q}× from ${x.deck}`).join(', ');
     if(!(await ask(`You own ${c.qty}× ${c.name} and only ${freeCopies(c)} ${freeCopies(c)===1?'is':'are'} free (not in a deck).\n\n${from?`Add it to ${d.name} by borrowing ${from}? That deck will show a red ★ (incomplete) until the card is returned.`:`No other deck has a copy to borrow. Add it to ${d.name} anyway?`}`)))return;
     plan.from.forEach(x=>makeLoan(c.name,x.q,x.deck,d.name))}
@@ -531,17 +536,17 @@ function vDecks(m){
   const dqi=$('#dq');if(dqi){dqi.oninput=e=>{V.dq=e.target.value;const p=e.target.selectionStart;render();const x=$('#dq');if(x){x.focus();x.setSelectionRange(p,p)}};$('#dqx').onclick=()=>{V.dq='';render()}}
 }
 function vDeck(m,i){
-  const d=D.decks[i],dl=fxDeckCards(i),ents=dl.map(e=>({e,c:findCard(e.name)||e})),t=target(d),n=fxMainN(dl),sn=fxSideN(dl),sok=fxSideOK(d),cv=Array(8).fill(0),ty={};
-  ents.forEach(({e,c})=>{const q=fxMainQ(e);if(!q)return;const k=c.type||'Other';ty[k]=(ty[k]||0)+q;if(!/Land/.test(k))cv[Math.min(7,Math.round(parseFloat(c.cmc)||0))]+=q});
-  const mx=Math.max(1,...cv),DF=fxDF(d),fl=fxDFOn(DF),mainE=ents.filter(({e})=>fxMainQ(e)>0||e.d),sideE=ents.filter(({e})=>(e.side||0)>0||e.sd),shown=fl?mainE.filter(({e,c})=>fxDFMatch(DF,c)):mainE;
-  m.innerHTML=`<button onclick="fxLeaveDeck()">← Decks</button><h2>${whyIncomplete(d).length?'<span class="star">★</span>':''}${esc(RO?fxDeckTitle(d):d.name)}</h2><div class="tags"><span>${esc(d.format)}</span><span>${n}${t?'/'+t:''} cards</span>${sok||sn?`<span>Side ${sn}/${FXSIDEMAX}</span>`:''}<span>Sleeves: ${sl(sleeveOf(d)?.color||d.sleeve||'—')}</span>${fxDeckValue(d)}${d.commander?`<span>Commander: ${cl(d.commander)}</span>`:''}</div>
-  ${fxEditOn(i)?fxEditView(i)+fxDraftBar(i):`${fxModesBox(i)}${fxDeckSrcBox(i)}${fxLegalBox(i)}${fxIssueBox(i)}${fxMissBox(i)}${loanBox(d)}${t&&n!==t?`<div class="warn">${n<t?`${t-n} cards short of`:`${n-t} over`} the ${t}-card target.</div>`:''}
-  <h3>Mana curve <span class="mut" style="font-size:12px">(non-land)</span></h3><div class="curve">${cv.map((v,k)=>`<div class="cvb${DF.mv.includes(k)?' on':''}" onclick="fxDFTog('mv',${k})" title="Show mana value ${k===7?'7+':k}"><i style="height:${v/mx*70}px"></i>${v}<br>${k===7?'7+':k}</div>`).join('')}</div>
+  const d=D.decks[i],dl=fxDeckCards(i),ents=dl.map(e=>({e,c:findCard(e.name)||e})),t=target(d),n=fxMainN(dl),sn=fxSideN(dl),sok=false,gp={'Pokémon':0,'Trainer':0,'Energy':0},ty={},en={};
+  ents.forEach(({e,c})=>{const q=fxMainQ(e);if(!q)return;const k=c.type||'Other';ty[k]=(ty[k]||0)+q;gp[fxGrp(c)]+=q;if(fxGrp(c)==='Energy')fxCI(c).forEach(x=>en[x]=(en[x]||0)+q)});
+  const DF=fxDF(d),fl=fxDFOn(DF),mainE=ents.filter(({e})=>fxMainQ(e)>0||e.d),sideE=ents.filter(({e})=>(e.side||0)>0||e.sd),shown=fl?mainE.filter(({e,c})=>fxDFMatch(DF,c)):mainE;
+  m.innerHTML=`<button onclick="fxLeaveDeck()">← Decks</button><h2>${whyIncomplete(d).length?'<span class="star">★</span>':''}${esc(RO?fxDeckTitle(d):d.name)}</h2><div class="tags"><span>${esc(d.format)}</span><span>${n}${t?'/'+t:''} cards</span><span>Sleeves: ${sl(sleeveOf(d)?.color||d.sleeve||'—')}</span>${fxDeckValue(d)}</div>
+  ${fxEditOn(i)?fxEditView(i)+fxDraftBar(i):`${fxModesBox(i)}${fxDeckSrcBox(i)}${fxLegalBox(i)}${fxIssueBox(i)}${fxRotBox(i)}${fxMissBox(i)}${loanBox(d)}${t&&n!==t?`<div class="warn">${n<t?`${t-n} cards short of`:`${n-t} over`} the ${t}-card target.</div>`:''}
+  <h3>Deck makeup</h3><div class="tags dft">${Object.entries(gp).map(([k,v])=>`<span class="${DF.mv.includes(k)?'on':''}" onclick="fxDFTog('mv',${esc(JSON.stringify(k))})"><b>${k}</b> ${v}</span>`).join('')}${Object.keys(en).length?`<span style="cursor:default">Energy: ${CLR.filter(x=>en[x]).map(x=>symImg(x)+en[x]).join(' ')}</span>`:''}</div>
   <div class="tags dft">${Object.entries(ty).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span class="${DF.ty.includes(k)?'on':''}" onclick="fxDFTog('ty',${esc(JSON.stringify(k))})">${esc(k)} ${v}</span>`).join('')}</div>
   <div class="row"><button onclick="fxDeckFind()">🔍 Search deck</button>${fl?'<button onclick="fxDFClear()">✕ Clear filter</button>':''}</div>${fl?`<p class="mut" style="margin:4px 0">Showing <b>${sum(shown.map(x=>x.e))}</b> of ${n} cards · ${esc(fxDFLabel(DF))}</p>`:''}
-  <div class="row" data-rw><button class="pri" onclick="fxEditStart(${i})">✎ Edit deck</button><button class="pri" onclick="fxOptOpen(${i})">✨ Optimize Deck</button></div><div class="row" data-rw><button onclick="fxDeckEdit(${i})">⚙ Deck details</button><button onclick="fxShareDeck(${i})">📤 Share deck</button>${fxGiveBtn(i)}<button class="danger" onclick="delDeck(${i})">Delete deck</button></div>${fxRoDeckBtns(i)}${fxDraftNote(i)}
+  <div class="row" data-rw><button class="pri" onclick="fxEditStart(${i})">✎ Edit deck</button><button class="pri" onclick="fxOptOpen(${i})">✨ Optimize Deck</button></div><div class="row" data-rw><button onclick="fxDeckEdit(${i})">⚙ Deck details</button><button onclick="fxShareDeck(${i})">📤 Share deck</button><button onclick="fxPtcglCopy(${i})">🎮 Copy for Pokémon TCG Live</button>${fxGiveBtn(i)}<button class="danger" onclick="delDeck(${i})">Delete deck</button></div>${fxRoDeckBtns(i)}${fxDraftNote(i)}
   <div class="grid">${(shown.length||!fl?'':'<p class="mut">No cards in this deck match the filter.</p>')+shown.map(({e,c})=>tile(c,'×'+fxMainQ(e)+(e.d?` <i class="dl">${e.d>0?'+':'−'}${Math.abs(e.d)}</i>`:'')+(d.miss&&!RO&&fxMissQ(d,e.name)?` <i class="dl" title="missing">🛒${fxMissQ(d,e.name)}</i>`:''))).join('')}</div>
-  ${sok||sn?`<h3>Side deck <span class="mut" style="font-size:13px">${sn}/${FXSIDEMAX} · not sleeved${sok?'':` · ${esc(d.format)} has no side deck`}</span></h3>${RO?'':`<p class="mut" style="margin:0 0 6px;font-size:13px" data-rw>Use ✎ Edit deck to add side cards or move cards between the deck and the side deck.</p>`}<div class="grid">${sideE.length?sideE.map(({e,c})=>tile(c,'×'+(e.side||0)+(e.sd?` <i class="dl">${e.sd>0?'+':'−'}${Math.abs(e.sd)}</i>`:''))).join(''):'<p class="mut">No side cards yet.</p>'}</div>`:''}`}
+  ${sn?`<h3>Side cards <span class="mut" style="font-size:13px">${sn} · Pokémon decks have no side deck — move these into the deck or take them out</span></h3>${RO?'':`<p class="mut" style="margin:0 0 6px;font-size:13px" data-rw>Use ✎ Edit deck to add side cards or move cards between the deck and the side deck.</p>`}<div class="grid">${sideE.length?sideE.map(({e,c})=>tile(c,'×'+(e.side||0)+(e.sd?` <i class="dl">${e.sd>0?'+':'−'}${Math.abs(e.sd)}</i>`:''))).join(''):'<p class="mut">No side cards yet.</p>'}</div>`:''}`}
   ${d.tokens.length?`<h3>Deck tokens (${sum(d.tokens)})</h3>${tbl(['Token','Qty','Details'],d.tokens.map(t=>[t.name,t.qty,{h:symHtml(t.text)}]))}`:''}`;
   if(fxEditOn(i))fxEditWire();
 }
@@ -552,7 +557,7 @@ function deckSearch(first){
     return `<div class="res" data-adc="${esc(c.name)}"><span>${esc(c.name)}<br><span class="mut" style="font-size:12px">${esc(c.type)} · own ${c.qty} · ${free>0?free+' free':'<b style="color:#f39c12">all in decks</b>'}${u.length?' · in '+esc(u.map(x=>x.d.name).join(', ')):''}</span></span><b>＋</b></div>`}).join('');
 }
 function newDeck(){
-  NSA=true;openM(`<h3>New deck</h3><div class="f"><label>Name</label><input id="nd" placeholder="e.g. Mono-White Angels"><label>Format</label><select id="nf" onchange="sleeveOpts()">${fmtOptions('Casual')}</select><label>Commander (optional)</label><input id="nc" list="ncl" placeholder="Type or pick a legendary creature"><datalist id="ncl">${D.cards.filter(c=>/legendary/i.test(c.type+' '+(c.subtype||''))&&/creature/i.test(c.type)).map(c=>`<option value="${esc(c.name)}">`).join('')}</datalist>
+  NSA=true;openM(`<h3>New deck</h3><div class="f"><label>Name</label><input id="nd" placeholder="e.g. Charizard ex Rare Candy"><label>Format</label><select id="nf" onchange="sleeveOpts()">${fmtOptions('Casual')}</select><input id="nc" type="hidden" value="">
   <label>Sleeves <span id="sl" class="mut"></span></label><label style="margin:2px 0 4px;font-weight:400"><input type="checkbox" id="nsa" checked onchange="NSA=this.checked;sleeveOpts()">Auto-select from available sleeves</label><div class="swr" id="ns"></div></div><br><button class="pri big" onclick="mkDeck()">Create deck</button>`);sleeveOpts();
 }
 let NSV='',NSA=true;
@@ -601,6 +606,9 @@ function vAdd(m){
     ${srcFields(q)}
     <label>Date acquired</label><input type="date" value="${q.date||today()}" onchange="A.q.date=this.value">
     <label>Price paid (optional)</label><input inputmode="decimal" value="${esc(q.price||'')}" oninput="A.q.price=this.value" placeholder="$0.00">
+    <div class="row" style="margin:0"><div style="flex:1"><label>Condition (optional)</label><select onchange="A.q.cond=this.value"><option value="">Skip — set later</option>${FXCOND.map(([k,l])=>`<option value="${k}" ${q.cond===k?'selected':''}>${l}</option>`).join('')}</select></div>
+    <div style="flex:1"><label>Special version (optional)</label><select onchange="A.q.ver=this.value"><option value="">Skip — set later</option>${FXVERS.map(x=>`<option ${q.ver===x?'selected':''}>${esc(x)}</option>`).join('')}</select></div></div>
+    <p class="mut" style="font-size:12px;margin:2px 0 0">Condition, grading and version can be changed any time on the card page.</p>
     <label>Add straight to a deck?</label><select onchange="A.q.deck=this.value"><option value="">No — just the collection</option>${D.decks.map((d,i)=>`<option value="${i}" ${q.deck==i?'selected':''}>${esc(d.name)}</option>`).join('')}</select>
     <label>Notes</label><textarea rows="2" oninput="A.q.notes=this.value">${esc(q.notes||'')}</textarea></div>
     <div class="row"><button onclick="A.step='verify';render()">← Back</button><button class="pri" onclick="commit()">Add to collection</button></div>`;if(showNew)newSrcIn(q.newSrc||'');}
@@ -680,7 +688,12 @@ async function scanPhoto(file){
   if(!r.cards.length)return fail("I couldn't find a card name in that photo.");
   A={step:'pick',photo,file,cands:r.cards.slice(0,4).map(x=>x.card)};render();
 }
-const catOf=c=>{const t=c.type_line||'';return /Basic Land/.test(t)?'Basic Land':/Land/.test(t)?'Nonbasic Land':/Legendary.*Creature/.test(t.split(' — ')[0])?'Legendary Creature':/Artifact.*Creature/.test(t)?'Artifact Creature':/Creature/.test(t)?'Creature':/Planeswalker/.test(t)?'Planeswalker':c.layout==='token'?'Token':(['Artifact','Enchantment','Sorcery','Instant','Battle'].find(x=>t.includes(x))||t.split(' — ')[0])};
+/* Card type shown and filtered on: Pokémon, Item, Supporter, Stadium, Pokémon Tool, Basic Energy, Special Energy (from the adapter's type_line, see tcgdex.js) */
+const catOf=c=>{const t=String(c.type_line||''),sub=(t.split(' — ')[1]||'').trim();if(/^Pok[eé]mon(?! Tool)/i.test(t))return 'Pokémon';
+  if(/^Trainer/i.test(t))return /tool/i.test(sub)?'Pokémon Tool':/^(Item|Supporter|Stadium)$/i.test(sub)?sub[0].toUpperCase()+sub.slice(1).toLowerCase():'Trainer';
+  if(/^Energy/i.test(t))return /Basic/i.test(sub)?'Basic Energy':'Special Energy';return c.layout==='token'?'Token':(t.split(' — ')[0]||'Other')};
+/* Pokémon / Trainer / Energy, the three parts of a deck */
+const fxGrp=c=>{const t=(c&&c.type)||'';return t==='Pokémon'?'Pokémon':/Energy$/.test(t)?'Energy':'Trainer'};
 /*HELPERS-START*/
 const lev=(a,b)=>{const m=a.length,n=b.length;if(!m||!n)return Math.max(m,n);let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const q=[i];for(let j=1;j<=n;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q}return p[n]};
 const sim=(a,b)=>{a=norm(a);b=norm(b);return a&&b?1-lev(a,b)/Math.max(a.length,b.length):0};
@@ -688,10 +701,10 @@ const cleanLine=t=>String(t||'').replace(/[^A-Za-z',\- ]/g,' ').replace(/\s+/g,'
 const words=t=>[...new Set(String(t||'').toLowerCase().replace(/\{[^}]*\}/g,' ').replace(/\([^)]*\)/g,' ').split(/[^a-z]+/).filter(w=>w.length>=4))];
 const textRecall=(ocr,card)=>{const src=[card.name,card.type_line,card.oracle_text,card.text,card.type,...(card.card_faces||[]).map(f=>f.oracle_text)].filter(Boolean).join(' '),W=words(src);if(W.length<4)return 0;const O=words(ocr);
   return W.filter(w=>O.some(o=>o===w||(w.length>=6&&o.length>=5&&sim(o,w)>=0.8))).length/W.length};
-const IDX_SRC=['commander deck','accessories','blight curse commander deck','booster pack','bundle box','dance of the elements commander deck','prerelease kit'];
+const IDX_SRC=['accessories','booster pack','prerelease kit'];
 const canonSrc=x=>{x=String(x||'').trim();return /^singles?\s+orders?$/i.test(x)?'Singles Orders':/^custom\s+cards?$/i.test(x)?'Custom Cards':x};
 const CUSTOM_SRC='Custom Cards',isCustomSrc=x=>/^custom\s+cards?(\s+\d+)?$/i.test(String(x||'').trim());
-const srcGroup=x=>{if(x==='Singles Orders')return x;const m=x.match(/^(.*?)\s+(?:Bundle Box|Play Booster|Draft Booster|Family Booster|Set Booster|Collector Booster|Booster Pack|Prerelease|Commander Deck)\b/i);return m&&m[1].trim().length>2?m[1].trim():'Other'};
+const srcGroup=x=>{if(x==='Singles Orders')return x;const m=x.match(FXPRODRE);return m&&m[1].trim().length>2?m[1].trim():'Other'};
 const allSources=()=>{const a=new Set(['Singles Orders','Trade','Gift']);[...D.cards.flatMap(c=>String(c.source||'').split(', ')),...D.acq.map(x=>x.source)].forEach(x=>{x=canonSrc(x);if(x&&x!=='None')a.add(x)});return [...a]};
 const srcData=()=>{const g={};allSources().filter(x=>!IDX_SRC.includes(x.toLowerCase())&&!isCustomSrc(x)).forEach(x=>{const k=srcGroup(x);(g[k]=g[k]||[]).push(x)});Object.values(g).forEach(a=>a.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})));return g};
 const NUMRE=/^(.*?)\s+(\d+)(\s*\(.*\))?$/;
@@ -710,17 +723,15 @@ const finStr=o=>{const k=Object.keys(o).filter(x=>o[x]>0);return !k.length?'None
 /*HELPERS-END*/
 /* ---- verify an existing entry against the real card; update (never create) after approval ---- */
 const nz=v=>{v=String(v??'').trim();return v==='None'?'':v};
-const coreT=t=>['Land','Creature','Artifact','Enchantment','Sorcery','Instant','Planeswalker','Battle'].filter(x=>new RegExp('\\b'+x,'i').test(t));
-const txtKey=v=>nz(v).replace(/\([^)]*\)/g,'').replace(/enters the battlefield/gi,'enters').replace(/[^a-z0-9]/gi,'').toLowerCase();
+const txtKey=v=>nz(v).replace(/[^a-z0-9]/gi,'').toLowerCase();
+/* the details the app keeps that can drift from TCGdex: card type, HP, evolves from, abilities/attacks text */
+const offOf=c=>{const p=c&&c.ptcg||{};return {type:catOf(c),hp:p.hp!=null?String(p.hp):'',evo:p.evolveFrom||'',text:c.oracle_text||''}};
 function diffEntry(e,c){
-  if(!e||!isReal(e)||(c.card_faces&&!c.oracle_text))return [];   // double-faced/split cards: skip, to avoid false alarms
-  const cost=c.mana_cost||'',cmc=c.cmc??0,pw=c.power||'',tg=c.toughness||'',tx=c.oracle_text||'',d=[];
-  if(txtKey(e.cost)!==txtKey(cost))d.push({f:'cost',label:'Mana cost',old:nz(e.cost)||'—',now:cost||'—',val:cost||'None'});
-  if((parseFloat(e.cmc)||0)!==cmc)d.push({f:'cmc',label:'Mana value',old:nz(e.cmc)||'0',now:String(cmc),val:String(cmc)});
-  if(!coreT(nz(e.type)).some(x=>coreT((c.type_line||'').split(' — ')[0]).includes(x)))d.push({f:'type',label:'Card type',old:e.type||'—',now:catOf(c),val:catOf(c)});
-  if(nz(e.power)!==pw)d.push({f:'power',label:'Power',old:nz(e.power)||'—',now:pw||'—',val:pw||'None'});
-  if(nz(e.toughness)!==tg)d.push({f:'toughness',label:'Toughness',old:nz(e.toughness)||'—',now:tg||'—',val:tg||'None'});
-  if(txtKey(e.text)!==txtKey(tx))d.push({f:'text',label:'Rules text',old:nz(e.text)||'—',now:tx||'—',val:tx});
+  if(!e||!isReal(e)||!c||!c.ptcg)return [];const o=offOf(c),d=[];
+  if(nz(e.type)!==o.type)d.push({f:'type',label:'Card type',old:e.type||'—',now:o.type,val:o.type});
+  if(o.hp&&String(e.hp??'')!==o.hp)d.push({f:'hp',label:'HP',old:e.hp??'—',now:o.hp,val:+o.hp});
+  if(nz(e.evo)!==o.evo)d.push({f:'evo',label:'Evolves from',old:nz(e.evo)||'—',now:o.evo||'—',val:o.evo});
+  if(txtKey(e.text)!==txtKey(o.text))d.push({f:'text',label:'Rules text',old:nz(e.text)||'—',now:o.text||'—',val:o.text});
   return d;
 }
 const edList=()=>{const q=(V.eq||'').trim().toLowerCase(),all=[...(D.edits||[])].reverse(),L=q?all.filter(x=>`${x.when} ${x.card} ${x.field} ${x.old} ${x.now}`.toLowerCase().includes(q)):all;
@@ -774,8 +785,8 @@ async function dcDetail(i){const f=D.flags[i];if(!f)return;const e=findCard(f.na
   openM(`<h3>Compare: ${esc(f.name)}</h3><p class="mut">Loading the official card…</p>`);
   const c=await scry('/cards/named?exact='+encodeURIComponent(front(nmD?nmD.now:f.name)))||await scry('/cards/named?fuzzy='+encodeURIComponent(front(f.name)));
   if(!$('#modal').classList.contains('open')||!$('#mbody').textContent.includes('Compare:'))return;
-  const fc=c&&(c.card_faces&&!c.oracle_text?c.card_faces[0]:c),off=c?{name:nmD?nmD.now:e.name,cost:c.mana_cost||'None',cmc:String(c.cmc??0),type:catOf(c),power:fc.power||'None',toughness:fc.toughness||'None',text:c.oracle_text||fc.oracle_text||''}:{};
-  const rows=[['name','Name'],['cost','Mana cost'],['cmc','Mana value'],['type','Type'],['power','Power'],['toughness','Toughness'],['text','Rules text']].map(([k,l])=>{const d=dif.has(k),mark=v=>({h:`<span class="${d?'dif':''}">${k==='cost'||k==='text'?(k==='cost'?costHtml(v):symHtml(v)):esc(nzs(v)||'—')}</span>`});
+  const off=c?Object.assign({name:nmD?nmD.now:e.name},offOf(c)):{};
+  const rows=[['name','Name'],['type','Type'],['hp','HP'],['evo','Evolves from'],['text','Rules text']].map(([k,l])=>{const d=dif.has(k),mark=v=>({h:`<span class="${d?'dif':''}">${k==='text'?symHtml(v):esc(nzs(v)||'—')}</span>`});
     return [(d?'⚠ ':'')+l,mark(e[k]),c?mark(off[k]):'—']});
   openM(`<h3>Compare: ${esc(f.name)}</h3><div class="cmp"><div><div class="mut">Your entry</div>${imgTag(f.name)||`<div class="ph">${esc(f.name)}</div>`}</div><div><div class="mut">Official (TCGdex)</div>${c?`<img src="${esc(sImg(c))}" alt="">`:'<div class="ph">Not found online</div>'}</div></div>
   <p class="mut">Highlighted rows are what differs. Fixing changes only these fields on your existing card — quantity, finish, sources and decks stay as they are.</p><div class="cmpt">${tbl(['Field','Yours','Official'],rows)}</div>
@@ -789,13 +800,12 @@ async function commit(){
   try{localStorage.setItem('ptcg_lastsrc_v1',src)}catch(e){}const nm=c.name,cat=catOf(c);
   let e=findCard(nm);const existed=!!e;let had=false;
   if(e){had=cardSources(e).includes(src);e.finish=mergeFinish(e.finish,e.qty,A.finish,n);e.qty+=n;if(!e.source.split(', ').includes(src))e.source=(e.source&&e.source!=='None'?e.source+', ':'')+src}
-  else{const f=c.card_faces?.[0]||c,L={W:'White',U:'Blue',B:'Black',R:'Red',G:'Green'},ci=(c.color_identity||[]).map(x=>L[x]).join('/');
-    D.cards.push({name:nm,source:src,colors:ci||(/Land/.test(c.type_line)?'Land':'Colorless'),cost:c.mana_cost||f.mana_cost||'None',cmc:String(c.cmc??0),type:cat,subtype:(c.type_line.split(' — ')[1]||'None'),power:f.power||'None',toughness:f.toughness||'None',
-      text:c.oracle_text||f.oracle_text||'',keywords:(c.keywords||[]).join(', ')||'None',legal:c.legalities?.commander==='banned'?'Restricted: Banned in Commander':'None (Sanctioned Legal)',qty:n,finish:A.finish,status:'Added in app'});e=D.cards[D.cards.length-1];IDX=null}
-  const pr={art:sImg(c),art2:sImg2(c),set:c.set,setName:c.set_name,cn:c.collector_number,scryId:c.id};
+  else{D.cards.push(fxCardObj(c,src,n,A.finish));e=D.cards[D.cards.length-1];IDX=null}
+  if(A.q&&(A.q.cond||A.q.ver)){e.copy=e.copy||[];for(let k=e.qty-n;k<e.qty;k++)e.copy[k]=Object.assign({},A.q.cond?{cond:A.q.cond}:{},A.q.ver?{ver:A.q.ver}:{})}
+  const pr=Object.assign({art:sImg(c),art2:sImg2(c),set:c.set,setName:c.set_name,cn:c.collector_number,scryId:c.id},fxRar(c));
   const split=A.printOK&&n>1&&A.same===false&&!fxBasic(e);
   const fresh=!e.verified&&(!e.set||!(e.art||ART[e.name]));if(A.printOK&&!fxBasic(e)){if(fresh)Object.assign(e,pr);fxSetCopies(e,c,split?1:n)}else if(fresh)Object.assign(e,pr);
-  if(c.color_identity)e.ci=c.color_identity;if(c.legalities){e.leg=legOf(c.legalities);e.legAt=today()}fxSetPrice(e,c);
+  if(c.color_identity)e.ci=c.color_identity;if(c.legalities){e.leg=legOf(c.legalities);e.legAt=today()}fxPokeSet(e,c);fxSetPrice(e,c);
   if(!e.verified||e.scryId===c.id)ART[e.name]=sImg(c)||ART[e.name]||'';saveArt();
   D.acq.push({date:q.date||today(),name:nm,set:c.set,cn:c.collector_number,finish:A.finish,qty:n,source:src,price:q.price||'',notes:q.notes||'',shared:had});
   if(q.deck!==undefined&&q.deck!=='')addToDeck(+q.deck,nm,n,true);save();
@@ -810,33 +820,33 @@ let G={fmt:'',legal:'',theme:'',cmd:'',colors:[],rand:false,rc:null,own:true,noD
 const GKEEP=['fmt','legal','theme','cmd','colors','rand','own','noDecks','from','side'];try{const g=JSON.parse(localStorage.getItem('ptcg_gen_v1')||'null');if(g)GKEEP.forEach(k=>{if(g[k]!==undefined)G[k]=g[k]})}catch(e){}if(G.noDecks){G.from={};G.noDecks=false}
 const fxGenKeep=()=>{try{const o={};GKEEP.forEach(k=>o[k]=G[k]);localStorage.setItem('ptcg_gen_v1',JSON.stringify(o))}catch(e){}};let AIKEY=fxKeyGet('anthropic');fxModelLoad();
 const MODELS={anthropic:'claude-sonnet-5-5',openai:'gpt-4o',gemini:'gemini-3.6-flash'};
-const CLR=['W','U','B','R','G'],CLRN={W:'White',U:'Blue',B:'Black',R:'Red',G:'Green'},N2L={White:'W',Blue:'U',Black:'B',Red:'R',Green:'G'};
+/* Pokémon types (the app's “colors”): energy letters in the usual order, their names, and name → letter */
+const CLR=['G','R','W','L','P','F','D','M','Y','N','C'],CLRN=Object.fromEntries(CLR.map(k=>[k,ESYM[k][1]])),N2L=Object.fromEntries(CLR.map(k=>[ESYM[k][1],k]));
 const aiAllowed=()=>G.noDecks?[]:D.decks.filter(d=>G.from[d.name]).map(d=>d.name);
 const aiColors=()=>G.rand?(G.rc||[]):G.colors;
 function aiColor(k){G.rand=false;G.rc=null;G.colors=G.colors.includes(k)?G.colors.filter(x=>x!==k):[...G.colors,k];render()}
 function aiRand(){G.rand=!G.rand;if(G.rand)G.colors=[];G.rc=null;render()}
 function aiFrom(i,v){G.from[D.decks[i].name]=v}
-function randColors(){const n=[1,2,2,2,3,3][Math.floor(Math.random()*6)],pool=[...CLR],out=[];while(out.length<n){out.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0])}return CLR.filter(x=>out.includes(x))}
+function randColors(){const n=[1,1,2,2,2,2][Math.floor(Math.random()*6)],pool=CLR.filter(x=>x!=='C'),out=[];while(out.length<n){out.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0])}return CLR.filter(x=>out.includes(x))}
 const okLegal=c=>!G.legal||!!(c.leg&&(c.leg[G.legal]==='l'||c.leg[G.legal]==='r'));
-const okColor=(c,cols)=>fxCI(c).every(x=>cols.includes(x));
-function aiAvail(c,al){return freeCopies(c)+(c.type==='Basic Land'?0:sum(al,n=>takeable(c,n)))}
+const okColor=(c,cols)=>fxCI(c).every(x=>x==='C'||cols.includes(x)); /* Trainers and Colorless Pokémon fit any deck */
+function aiAvail(c,al){return freeCopies(c)+(fxBasic(c)?0:sum(al,n=>takeable(c,n)))}
 function vAI(m){
   const F=dfmt(G.fmt);
   m.innerHTML=`<div class="row" style="align-items:center"><h2 style="flex:3;margin:0">✨ Deck Generator</h2><button onclick="aiReset()" title="Clear every option and start over">↺ Start over</button></div><p class="mut">Prefer to pick the cards yourself? <button style="padding:4px 10px" onclick="newDeck()">＋ Build a deck by hand</button></p><p class="mut">Describe a deck and an AI drafts it from your collection. You review the list before anything is created. If you use your own API key (Option B), it’s saved only on this device — never in share files, and backups ask before including it.</p>
   <div class="f"><label>Deck type <span style="color:#ff6b6b">*</span></label><select id="gfmt" onchange="aiFmt(this.value)" style="${F?'':'border-color:#f39c12'}">${fmtOptions(G.fmt,true)}</select>
   ${F?`<p class="mut" style="margin:4px 0 0">${esc(fmtRuleText(F))}${F.note?' '+esc(F.note):''}</p>`:'<p class="mut" style="margin:4px 0 0;color:#f39c12">Choose a deck type to start.</p>'}
   ${F&&F.leg?`<p class="mut">Only cards that are legal in ${esc(F.k)} are used. ${(()=>{const u=D.cards.filter(c=>isReal(c)&&!c.leg).length;return u?`${u} card${u>1?'s':''} still need legality data — it loads before building.`:''})()}</p>`:''}
-  ${F&&!F.leg?`<label>Card legality</label><select onchange="G.legal=this.value;render();if(G.legal)ensureLegal().then(()=>render())"><option value="">Any card — casual, no restrictions</option><optgroup label="Only cards that can be played in…">${FMTS.map(([k,n])=>`<option value="${k}" ${G.legal===k?'selected':''}>${n} (no banned or unplayable cards)</option>`).join('')}</optgroup></select>`:''}
-  ${F&&!F.leg&&G.legal?`<p class="mut">${(()=>{const u=D.cards.filter(c=>isReal(c)&&!c.leg).length;return u?`${u} card${u>1?'s':''} don’t have legality data yet — the app will load it before building so none are left out.`:'Legality data is loaded for every card.'})()} Cards restricted to one copy are included once.</p>`:''}
-  <label>Colors <span class="mut">(none selected = any colors)</span></label><div class="chips">${CLR.map(k=>`<button class="pipb ${G.colors.includes(k)?'on':''}" title="${CLRN[k]}" onclick="aiColor('${k}')">${symImg(k)}</button>`).join('')}<button class="${G.rand?'on':''}" onclick="aiRand()">🎲 Random</button></div>
-  ${G.rand?`<p class="mut">The app picks 1–3 colors at random each time you build${G.rc?' — this time: '+G.rc.map(symImg).join(''):''}.</p>`:''}
+  ${F&&!F.leg?`<label>Card legality</label><select onchange="G.legal=this.value;render();if(G.legal)ensureLegal().then(()=>render())"><option value="">Any card — casual, no restrictions</option><optgroup label="Only cards that can be played in…">${FMTS.map(([k,n])=>`<option value="${k}" ${G.legal===k?'selected':''}>${n}</option>`).join('')}</optgroup></select>`:''}
+  ${F&&!F.leg&&G.legal?`<p class="mut">${(()=>{const u=D.cards.filter(c=>isReal(c)&&!c.leg).length;return u?`${u} card${u>1?'s':''} don’t have legality data yet — the app will load it before building so none are left out.`:'Legality data is loaded for every card.'})()}</p>`:''}
+  <label>Pokémon types <span class="mut">(none selected = any; Colorless Pokémon and Trainers always fit)</span></label><div class="chips">${CLR.filter(k=>k!=='C').map(k=>`<button class="pipb ${G.colors.includes(k)?'on':''}" title="${CLRN[k]}" onclick="aiColor('${k}')">${symImg(k)}</button>`).join('')}<button class="${G.rand?'on':''}" onclick="aiRand()">🎲 Random</button></div>
+  ${G.rand?`<p class="mut">The app picks 1–2 types at random each time you build${G.rc?' — this time: '+G.rc.map(symImg).join(''):''}.</p>`:''}
   <label>Where may cards come from?</label>
   ${fxFromUI('G',-1)}
-  <label>Theme / strategy</label><textarea rows="3" oninput="G.theme=this.value" placeholder="e.g. aggressive Goblins with burn, or lifegain built around my angels">${esc(G.theme)}</textarea>
-  ${F&&F.cmd?`<label>${esc(F.cmdLabel)} (optional)</label><input value="${esc(G.cmd)}" oninput="G.cmd=this.value" list="gcl" placeholder="Leave blank to let the AI choose"><datalist id="gcl">${aiCmdChoices(F).map(c=>`<option value="${esc(c.name)}">`).join('')}</datalist>`:''}
+  <label>Theme / strategy</label><textarea rows="3" oninput="G.theme=this.value" placeholder="e.g. Charizard ex with Rare Candy, or a fast Lightning deck built around my Pikachu ex">${esc(G.theme)}</textarea>
   <label><input type="checkbox" ${G.own?'checked':''} onchange="G.own=this.checked">Only use cards I own</label>${fxSideToggle('G',F)}</div>
-  ${F&&F.n?`<p class="mut" style="margin:6px 0">The deck always ends up with exactly ${F.n} cards: if the AI’s list is off, ${'the app asks it to fix the count (Option B) and'} tops up with your basic lands or trims extras.</p>`:''}
-  <details class="aopt" ${fxAiOpen('a')} ontoggle="fxAiTog('a',this.open)"><summary><h3>Option A — use your own AI chat (no key needed)</h3></summary><p class="mut">Works with any AI account: copy the prompt, paste it into your AI app, then paste its answer below.</p><ol class="st"><li>Choose the deck type, colors and where cards may come from above.</li><li>Tap <b>Copy prompt</b>.</li><li>Open your AI app or website (Gemini, ChatGPT, Claude, etc.), paste into a new chat, and send.</li><li>Copy the deck list it gives you (lines like “1 Sol Ring”).</li><li>Come back here, paste it into the <b>AI reply</b> box at the bottom, and tap <b>Read reply</b>.</li><li>Check the preview, name the deck, and tap <b>Create deck</b>.</li></ol><button class="pri" onclick="copyPrompt()">📋 Copy prompt</button></details>
+  ${F&&F.n?`<p class="mut" style="margin:6px 0">The deck always ends up with exactly ${F.n} cards: if the AI’s list is off, ${'the app asks it to fix the count (Option B) and'} tops up with your basic Energy or trims extras.</p>`:''}
+  <details class="aopt" ${fxAiOpen('a')} ontoggle="fxAiTog('a',this.open)"><summary><h3>Option A — use your own AI chat (no key needed)</h3></summary><p class="mut">Works with any AI account: copy the prompt, paste it into your AI app, then paste its answer below.</p><ol class="st"><li>Choose the deck type, Pokémon types and where cards may come from above.</li><li>Tap <b>Copy prompt</b>.</li><li>Open your AI app or website (Gemini, ChatGPT, Claude, etc.), paste into a new chat, and send.</li><li>Copy the deck list it gives you (lines like “4 Pikachu ex”).</li><li>Come back here, paste it into the <b>AI reply</b> box at the bottom, and tap <b>Read reply</b>.</li><li>Check the preview, name the deck, and tap <b>Create deck</b>.</li></ol><button class="pri" onclick="copyPrompt()">📋 Copy prompt</button></details>
   <details class="aopt" ${fxAiOpen('b')} ontoggle="fxAiTog('b',this.open)"><summary><h3>Option B — generate here (needs an API key)</h3></summary><ol class="st"><li>Get an API key from your AI provider: <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Google AI Studio</a> (Gemini), <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">OpenAI</a>, or <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Anthropic</a>. Sign in and choose “Create API key”.</li><li>Pick that provider below, paste the key, and leave the model as is (change it only if you get a model error).</li><li>Tap <b>Generate deck</b>. It can take a minute or two; the AI’s list fills the reply box and a preview appears.</li><li>Check the preview, name the deck, and tap <b>Create deck</b>.</li></ol><p class="mut">Gemini offers a free tier with limits; OpenAI and Anthropic bill per use. Your key is saved on this device only (untick below to keep it for this session only) and sent only to the provider you pick. It is never put in share files; backups ask before including it. API usage is billed separately from chat subscriptions.</p>
   ${aiKeyUI()}
   <br>${G.busy?`<div class="sec"><b id="gbusy">Waiting for the AI… ${fxElapsed()}</b><p class="mut" style="margin:4px 0 8px">Building a deck from a big collection usually takes 20 seconds to 2 minutes. You can see it writing below; it only gives up if the AI goes silent for 2 minutes.</p><button onclick="aiCancel()">Cancel</button></div>`:'<button class="pri" onclick="aiGenerate()">✨ Generate deck</button>'}${G.err?`<div class="warn">${esc(G.err)}</div>`:''}</details>
@@ -847,22 +857,21 @@ function vAI(m){
 function aiKeyUI(){return `<div class="f"><label>Provider</label><select onchange="G.prov=this.value;G.model=MODELS[G.prov];fxModelLoad();G.models=null;G.mmsg='';AIKEY=fxKeyGet(G.prov);render()">${[['anthropic','Anthropic (Claude)'],['openai','OpenAI'],['gemini','Google Gemini']].map(([k,l])=>`<option value="${k}" ${G.prov===k?'selected':''}>${l}</option>`).join('')}</select>
   <label>Model</label><div class="brow"><input value="${esc(G.model)}" list="gml" oninput="G.model=this.value;fxModelSave()" style="flex:2"><button onclick="fxLoadModels()" style="flex:1" ${G.mload?'disabled':''}>${G.mload?'Loading…':'↻ My models'}</button></div><datalist id="gml">${(G.models||[]).map(m=>`<option value="${esc(m)}">`).join('')}</datalist>${G.mmsg?`<p class="mut" style="font-size:12px;margin:4px 0 0">${esc(G.mmsg)}</p>`:'<p class="mut" style="font-size:12px;margin:4px 0 0">Tap “My models” to load the models your key can use and pick one.</p>'}<label>API key</label><input type="password" autocomplete="off" value="${esc(AIKEY)}" oninput="AIKEY=this.value;fxKeySave()"><label style="margin:6px 0 0;font-weight:400"><input type="checkbox" ${fxKeyRem()?'checked':''} onchange="fxKeyRemSet(this.checked)">Remember my API key on this device</label>${fxKeyAny()?`<p class="mut" style="font-size:12px;margin:4px 0 0">Saved on this device: ${esc(fxKeyList())}. <button style="padding:2px 8px" onclick="fxKeyForget()">Forget saved keys</button></p>`:''}</div>`}
 function buildPrompt(){
-  const F=dfmt(G.fmt),n=F.n,al=aiAllowed();if(G.rand)G.rc=randColors();const cols=aiColors(),cmdC=F.cmd&&G.cmd&&findCard(G.cmd),cid=cmdC?fxIdCols(cmdC):null;
-  const rows=D.cards.filter(c=>isReal(c)&&okLegal(c)&&!(F.leg&&c.custom)&&(F.cmd||!fxCmdOnly(c))&&(!cols.length||okColor(c,cols))&&(!cid||norm(c.name)===norm(cmdC.name)||okColor(c,cid))).map(c=>({c,a:Math.min(aiAvail(c,al),copyCap(c,F))})).filter(x=>x.a>0).map(({c,a})=>{const t=fxTxtShort(c);return `${c.name} | ${c.type} | ${c.colors} | MV ${c.cmc} | available ${a}${t?' | '+t:''}`});
-  return `You are an expert Magic: The Gathering deck builder. Build a ${F.k} deck that follows the official ${F.k} deck-building rules exactly.
+  const F=dfmt(G.fmt),n=F.n,al=aiAllowed();if(G.rand)G.rc=randColors();const cols=aiColors();
+  const rows=D.cards.filter(c=>isReal(c)&&okLegal(c)&&!(F.leg&&c.custom)&&(!cols.length||okColor(c,cols))).map(c=>({c,a:Math.min(aiAvail(c,al),copyCap(c,F))})).filter(x=>x.a>0).map(({c,a})=>fxAiRow(c,a));
+  return `You are an expert Pokémon Trading Card Game deck builder. Build a ${F.k} deck that follows the official Pokémon TCG deck-building rules exactly.
 Deck rules: ${fmtRuleText(F)}${F.prompt?' '+F.prompt:''}
 Theme / strategy: ${G.theme||'your choice — make it fun and coherent'}
-Format legality: ${G.legal?'only cards legal in '+(FMTS.find(x=>x[0]===G.legal)||[])[1]+' (the list below is already filtered; a card marked restricted may appear only once)':'none — any card is fine'}
-Colors: ${cols.length?cols.map(x=>CLRN[x]).join(', ')+' only (colorless cards and lands are fine)':'your choice'}
-${F.cmd?(G.cmd?F.cmdLabel+': '+G.cmd:'Choose the '+F.cmdLabel.toLowerCase()+' from my collection ('+F.cmdRule+').'):''}
+Format legality: ${G.legal?'only cards legal in '+(FMTS.find(x=>x[0]===G.legal)||[])[1]+' (the list below is already filtered)':'none — any card is fine'}
+Pokémon types: ${cols.length?cols.map(x=>CLRN[x]).join(', ')+' only (Colorless Pokémon, Trainers and the matching Energy are fine)':'your choice'}
 ${G.own?'Use ONLY cards from my collection list below, spelled exactly as listed, and never more copies than "available".':'Prefer cards from my collection, but you may add a few cards I do not own — put * at the end of those lines.'}
 The list below already excludes cards I can't use for this deck.
-${fxQualityRules(F,n,cols.length?cols:cid||[])}
-DECK SIZE: the main deck must have EXACTLY ${n} cards${F.cmd?' (the '+F.cmdLabel.toLowerCase()+' counts as one of them)':''}${aiSideOn(F)?' — side deck cards are listed separately and do NOT count toward it':''}. Add up your quantities before answering: ${n-1} or ${n+1} cards is wrong.
+${fxQualityRules(F,n,cols)}
+DECK SIZE: the deck must have EXACTLY ${n} cards. Add up your quantities before answering: ${n-1} or ${n+1} cards is wrong.
 DECK NAMES: start your answer with 3 short, catchy deck name ideas that fit the theme and the cards, each on its own line as "NAME: <deck name>" (2–4 words, no quotes).
-OUTPUT FORMAT: after the names, one card per line as "<quantity> <card name>"${F.cmd?", "+F.cmdLabel.toLowerCase()+" first":""}${F.k==='Oathbreaker'?", signature spell second":""}. No headings or bullets.${F.single?'':aiSideOn(F)?` Then suggest a side deck (sideboard) of 1 to ${FXSIDEMAX} cards for tough matchups: a line containing only SIDEBOARD, then its cards in the same "<quantity> <card name>" format. The copy limit counts the deck and side deck together, and the side deck also uses only available copies.`:' Do NOT include a side deck (sideboard).'} After the list${aiSideOn(F)?'s':''}, write a line containing only --- and then a short explanation (under 120 words).
+OUTPUT FORMAT: after the names, one card per line as "<quantity> <card name>". No headings or bullets. Do NOT include a side deck. After the list, write a line containing only --- and then a short explanation (under 120 words).
 
-MY AVAILABLE CARDS (name | type | colors | mana value | copies available | rules text):
+MY AVAILABLE CARDS (name | card type (stage) | Pokémon type | HP | copies available | abilities and attacks):
 ${rows.join('\n')}`}
 async function copyPrompt(){if(!aiNeedFmt())return;if(G.legal&&!(await ensureLegal()))return;const p=buildPrompt();try{await navigator.clipboard.writeText(p);toast('Prompt copied — paste it into your AI')}catch(e){openM(`<h3>Copy this prompt</h3><textarea rows="12" readonly style="width:100%" onfocus="this.select()">${esc(p)}</textarea>`)}}
 async function aiGenerate(){
@@ -895,49 +904,49 @@ function readReply(noFill){
     if(F.n&&run+e.add>F.n){const k=Math.max(0,F.n-run);e.st=`✗ the deck would go over ${F.n} cards (${k?'using '+k:'skipped'})`;e.add=k;run+=k;return}run+=e.add;
     e.st=(capped?`⚠ ${F.k} allows ${cap} (using ${e.add+e.sadd})`:e.add<e.want?`⚠ only ${e.add} available (using ${e.add})`:pl.from.length?'↪ '+pl.from.map(x=>`${x.q} from ${x.deck}`).join(', ')+(pl.free?` + ${pl.free} free`:''):'✓ free in your collection')+(e.sadd?` · +${e.sadd} in the side deck`:'')});
   const res={ents,raw:run,names};
-  /* always the right size: top up with your own basic lands in the deck's colors (a too-long list is already cut at the limit) */
-  if(!noFill&&F.n&&run<F.n){const used={},W={};ents.forEach(e=>{if(!e.c)return;used[norm(e.c.name)]=(used[norm(e.c.name)]||0)+e.add+(e.sadd||0);if(e.add&&!/Land/.test(e.c.type))fxCI(e.c).forEach(x=>W[x]=(W[x]||0)+e.add)});
-    if(!Object.keys(W).length)(cmdC?fxIdCols(cmdC):aiColors()).forEach(x=>W[x]=1);
-    fxBasicFill(F.n-run,W,used).forEach(([nm,n,off])=>{const c=findCard(nm),k=norm(nm),e=by[k];if(e&&!e.sideOnly){e.add+=n;e.want=Math.max(e.want,e.add);e.st+=` · +${n} added by the app`}else ents.push(by[k]={name:c.name,c,want:n,add:n,sadd:0,swant:0,st:off?`⚠ added by the app — off-color: you don’t have enough basic lands in the deck’s colors`:`➕ added by the app so the deck has exactly ${F.n} cards`,fill:true});run+=n;res.filled=(res.filled||0)+n})}
+  /* always the right size: top up with your own basic Energy of the deck's Pokémon types (a too-long list is already cut at the limit) */
+  if(!noFill&&F.n&&run<F.n){const used={},W={};ents.forEach(e=>{if(!e.c)return;used[norm(e.c.name)]=(used[norm(e.c.name)]||0)+e.add+(e.sadd||0);if(e.add&&fxGrp(e.c)==='Pokémon')fxCI(e.c).forEach(x=>{if(x!=='C')W[x]=(W[x]||0)+e.add})});
+    if(!Object.keys(W).length)aiColors().forEach(x=>W[x]=1);
+    fxBasicFill(F.n-run,W,used).forEach(([nm,n,off])=>{const c=findCard(nm),k=norm(nm),e=by[k];if(e&&!e.sideOnly){e.add+=n;e.want=Math.max(e.want,e.add);e.st+=` · +${n} added by the app`}else ents.push(by[k]={name:c.name,c,want:n,add:n,sadd:0,swant:0,st:off?`⚠ added by the app — off-color: you don’t have enough basic Energy of the deck’s types`:`➕ added by the app so the deck has exactly ${F.n} cards`,fill:true});run+=n;res.filled=(res.filled||0)+n})}
   res.run=run;G.res=res;if(!noFill){G.gname=null;G.gnameTyped=false;drawPrev()}
 }
 function drawPrev(){
   const r=G.res,t=fmtSize(G.fmt),tot=sum(r.ents,e=>e.add),stot=sum(r.ents,e=>e.sadd||0),el=$('#gprev');if(!el)return;
   const dk=[...new Set(r.ents.flatMap(e=>e.c&&(e.add+(e.sadd||0))?planCard(e.c,e.add+(e.sadd||0),aiAllowed()).from.map(x=>x.deck):[]))],sideR=r.ents.filter(e=>e.swant>0);
-  el.innerHTML=r.ents.length?`<h3>Preview — ${tot}/${t} cards</h3>${G.fixed?`<p class="mut">The AI’s first list had the wrong number of cards, so the app asked it to fix the count${G.fixed>1?' (twice)':''}.</p>`:''}${r.filled?`<p class="mut">➕ The app added ${fxPl(r.filled,'basic land')} so the deck has exactly ${t} cards.</p>`:''}${t&&tot<t?`<div class="warn">${t-tot} short of ${t} — there weren’t enough usable cards or basic lands. You can add the rest by hand afterwards.</div>`:''}${G.rc?`<p class="mut">Random colors this time: ${G.rc.map(symImg).join('')}</p>`:''}${tbl(['Qty','Card','Comes from'],r.ents.filter(e=>!e.sideOnly).map(e=>[e.add||e.want,{h:cl(e.name)},e.st]))}${sideR.length?`<h3>Side deck — ${stot}/${FXSIDEMAX} <span class="mut" style="font-size:13px">not sleeved</span></h3>${tbl(['Qty','Card',''],sideR.map(e=>[e.sadd||0,{h:cl(e.name)},e.sideOnly?e.st:(e.sadd<e.swant?`⚠ using ${e.sadd} of ${e.swant}`:'✓')]))}`:''}${dk.length?`<div class="redbox"><b class="star">★</b> This will take cards from <b>${esc(dk.join(', '))}</b>. Those decks will be marked incomplete (red ★) until you return the cards or make the move permanent.</div>`:''}<div class="f"><label>Deck name</label>${(()=>{const S=aiNameIdeas(r);if(G.gname==null||!G.gnameTyped)G.gname=S[0]||'AI: '+(G.theme||'New deck').slice(0,32);return `<input id="gname" value="${esc(G.gname)}" oninput="G.gname=this.value;G.gnameTyped=true">${S.length?`<p class="mut" style="font-size:12px;margin:6px 0 4px">Name ideas${r.names&&r.names.length?' from the AI':''} — tap one to use it:</p><div class="chips">${S.map(n=>`<button class="${n===G.gname?'on':''}" onclick="G.gname=${esc(JSON.stringify(n))};G.gnameTyped=true;drawPrev()">${esc(n)}</button>`).join('')}</div>`:''}`})()}</div><br><button class="pri big" onclick="aiConfirm()">Create deck from this list ›</button><p class="mut">Cards you don’t own are skipped. Every card’s “Pulled from” (and the deck it came from, if any) is written to the Swap log.</p>`:'<div class="warn">I couldn’t find any “quantity card name” lines in that reply.</div>';
+  el.innerHTML=r.ents.length?`<h3>Preview — ${tot}/${t} cards</h3>${G.fixed?`<p class="mut">The AI’s first list had the wrong number of cards, so the app asked it to fix the count${G.fixed>1?' (twice)':''}.</p>`:''}${r.filled?`<p class="mut">➕ The app added ${fxPl(r.filled,'basic Energy card')} so the deck has exactly ${t} cards.</p>`:''}${t&&tot<t?`<div class="warn">${t-tot} short of ${t} — there weren’t enough usable cards or basic Energy. You can add the rest by hand afterwards.</div>`:''}${G.rc?`<p class="mut">Random colors this time: ${G.rc.map(symImg).join('')}</p>`:''}${tbl(['Qty','Card','Comes from'],r.ents.filter(e=>!e.sideOnly).map(e=>[e.add||e.want,{h:cl(e.name)},e.st]))}${sideR.length?`<h3>Side deck — ${stot}/${FXSIDEMAX} <span class="mut" style="font-size:13px">not sleeved</span></h3>${tbl(['Qty','Card',''],sideR.map(e=>[e.sadd||0,{h:cl(e.name)},e.sideOnly?e.st:(e.sadd<e.swant?`⚠ using ${e.sadd} of ${e.swant}`:'✓')]))}`:''}${dk.length?`<div class="redbox"><b class="star">★</b> This will take cards from <b>${esc(dk.join(', '))}</b>. Those decks will be marked incomplete (red ★) until you return the cards or make the move permanent.</div>`:''}<div class="f"><label>Deck name</label>${(()=>{const S=aiNameIdeas(r);if(G.gname==null||!G.gnameTyped)G.gname=S[0]||'AI: '+(G.theme||'New deck').slice(0,32);return `<input id="gname" value="${esc(G.gname)}" oninput="G.gname=this.value;G.gnameTyped=true">${S.length?`<p class="mut" style="font-size:12px;margin:6px 0 4px">Name ideas${r.names&&r.names.length?' from the AI':''} — tap one to use it:</p><div class="chips">${S.map(n=>`<button class="${n===G.gname?'on':''}" onclick="G.gname=${esc(JSON.stringify(n))};G.gnameTyped=true;drawPrev()">${esc(n)}</button>`).join('')}</div>`:''}`})()}</div><br><button class="pri big" onclick="aiConfirm()">Create deck from this list ›</button><p class="mut">Cards you don’t own are skipped. Every card’s “Pulled from” (and the deck it came from, if any) is written to the Swap log.</p>`:'<div class="warn">I couldn’t find any “quantity card name” lines in that reply.</div>';
 }
 /* Last check before a generated deck is created: every card grouped by where to pull it from. */
 function aiConfirm(){const r=G.res,name=($('#gname').value||'Generated deck').trim();if(!sum(r.ents,e=>(e.add||0)+(e.sadd||0)))return toast('No usable cards in this list — nothing to create');if(D.decks.some(d=>d.name.toLowerCase()===name.toLowerCase()))return toast('You already have a deck with that name — pick another');
   G.name=name;const inG={},al=aiAllowed();r.ents.filter(e=>e.c&&(e.add+(e.sadd||0))>0).forEach(e=>{const pl=planCard(e.c,e.add+(e.sadd||0),al);if(pl.free>0)fxPlanSrcs(e.c,pl.free).forEach(([s,q])=>fxGenPut(inG,e.c,s,q));pl.from.forEach(f=>fxGrpPut(inG,'From deck: '+f.deck,f.q,e.c.name))});
-  const el=$('#gprev');el.innerHTML=`<h3>Check before creating “${esc(name)}”</h3><p class="mut">${fxPl(sum(Object.values(inG).flat(),x=>x.q),'card')}, grouped by where you pull them from — each bulk box and singles separately, each WotC set as one group, basic lands together.</p>${fxGrpHtml(inG)}<div class="row"><button onclick="drawPrev()">‹ Back</button><button class="pri" onclick="mkAIDeck()">✓ Create the deck</button></div>`;el.scrollIntoView({block:'start'})}
+  const el=$('#gprev');el.innerHTML=`<h3>Check before creating “${esc(name)}”</h3><p class="mut">${fxPl(sum(Object.values(inG).flat(),x=>x.q),'card')}, grouped by where you pull them from — each bulk box and singles separately, each card set as one group, basic Energy together.</p>${fxGrpHtml(inG)}<div class="row"><button onclick="drawPrev()">‹ Back</button><button class="pri" onclick="mkAIDeck()">✓ Create the deck</button></div>`;el.scrollIntoView({block:'start'})}
 function mkAIDeck(){
   const r=G.res,name=(G.name||$('#gname')?.value||'Generated deck').trim(),f=G.fmt,need=fmtSize(f)||60,s=D.sleeves.find(x=>!x.deck&&x.total>=need);
   if(D.decks.some(d=>d.name.toLowerCase()===name.toLowerCase()))return toast('You already have a deck with that name — pick another');
-  const d={name,format:f,sleeve:s?s.color:'',commander:G.cmd||(isCmdFmt(f)?r.ents[0]?.name||'':''),info:'Built with the Deck Generator',cards:[],tokens:[]};D.decks.push(d);
+  const d={name,format:f,sleeve:s?s.color:'',commander:'',info:'Built with the Deck Generator',cards:[],tokens:[]};D.decks.push(d);
   if(s){s.deck=sleeveLabel(name,f);s.inUse=Math.min(s.total,need)}
   const sec='Added by Deck Generator',hdr=['Card Name','Original Owner / Source Deck','Quantity','Date','Notes','Status'],lenders=new Set();let loaned=0;
   r.ents.filter(e=>e.c&&(e.add+(e.sadd||0))>0).forEach(e=>{const c=e.c,pl=planCard(c,e.add+(e.sadd||0),aiAllowed()),q=pl.got;if(q<=0)return;const sq=Math.min(e.sadd||0,q);d.cards.push(Object.assign({name:c.name,qty:q,finish:c.finish||'Normal'},sq?{side:sq}:{}));
     const src='Pulled from: '+(cardSources(c).join(', ')||'unknown source');
     pl.from.forEach(x=>{makeLoan(c.name,x.q,x.deck,name,sec+' — taken from another deck','Deck Generator · '+src);lenders.add(x.deck);loaned+=x.q});
-    if(pl.free>0&&c.type!=='Basic Land')D.swaps.push({deck:name,section:sec+' — from collection',header:hdr,row:[c.name,'Collection',String(pl.free),today(),'Deck Generator · '+src,'In Deck / Active']})});
+    if(pl.free>0&&!fxBasic(c))D.swaps.push({deck:name,section:sec+' — from collection',header:hdr,row:[c.name,'Collection',String(pl.free),today(),'Deck Generator · '+src,'In Deck / Active']})});
   const inG={};d.cards.forEach(e=>{const c=findCard(e.name);if(!c)return;const L=fxCardLabel(c),fromD=D.loans.filter(l=>l.status==='active'&&l.to===name&&norm(l.card)===norm(c.name));fromD.forEach(l=>fxGrpPut(inG,'From deck: '+l.from,l.qty,c.name))});
   save();fxAllocDiff(d,{},inG,null,true);G.res=null;G.name='';go('decks');V.deck=D.decks.length-1;render();scrollTo(0,0);fxPullSplash(name,inG,{});toast(loaned?`Deck created — ${loaned} card${loaned>1?'s':''} borrowed from ${[...lenders].join(', ')} (marked ★)`:'Deck created');
 }
 
 /* ---------- more ---------- */
 function vMore(m){
-  const tabs=[['me','My profile'],['log','Acquisitions'],['swaps','Swap log'],['matchups','Matchups'],['import','Bulk import'],['imphist','Import history'],['others','Other collections'],['formats','Formats'],['sleeves','Sleeves'],['srcs','“Pulled from” names'],['check','Data check'+((D.flags||[]).length?' ('+D.flags.length+')':'')],['edits','Edit log'],['backup','Backup'],...(isNative()?[['updates','App updates']]:[])];
+  const tabs=[['me','My profile'],['sets','Set completion'],['log','Acquisitions'],['swaps','Swap log'],['import','Bulk import'],['imphist','Import history'],['others','Other collections'],['formats','Formats'],['sleeves','Sleeves'],['srcs','“Pulled from” names'],['check','Data check'+((D.flags||[]).length?' ('+D.flags.length+')':'')],['edits','Edit log'],['backup','Backup'],...(isNative()?[['updates','App updates']]:[])];
   let body='';
   if(V.sub==='log')body=D.acq.length?tbl(['Date','Card','Set','Finish','Qty','Pulled from','Price','Notes'],[...D.acq].reverse().map(a=>[a.date,{h:cl(a.name)},String(a.set||'').toUpperCase()+' '+(a.cn||''),a.finish,a.qty,a.source,a.price,a.notes])):'<p class="mut">Cards you add with this app are logged here.</p>';
   if(V.sub==='swaps')body=tbl(['Deck','Section','Card','From / To','Qty','Date','Notes','Status'],D.swaps.map(s=>(r=>(r[2]={h:cl(r[2])},r))([s.deck,s.section.replace(/^Section \w+:\s*/,''),...s.row].map(noEmoji))));
   if(V.sub==='me')body=fxProfileView();
   if(V.sub==='srcs')body=fxSrcMgrView();
   if(V.sub==='updates')body=fxUpdView();
-  if(V.sub==='matchups')body=fxMatchups();
   if(V.sub==='import')body=fxImportView();
   if(V.sub==='imphist')body=fxImpHistPage();
   if(V.sub==='others')body=fxOthersView();
   if(V.sub==='formats')body=fxFormatsView();
+  if(V.sub==='sets')body=fxSetsView();
   if(V.sub==='check')body=fxMissArtView()+fxSrcFitView()+fxSrcView()+fxCacheView()+fxImgCacheView()+fxCdbView()+`<p class="mut">Compares every card in your collection with the official Scryfall data (name, mana cost, type, power/toughness, rules text). Nothing changes until you approve each card. Last check: <b>${esc(D.lastCheck||'never')}</b></p><div class="row"><button class="pri" onclick="runDataCheck()" ${DC.running?'disabled':''}>${DC.running?'Checking…':'🔍 Run data check'}</button></div><p id="dcmsg" class="mut">${esc(DC.msg)}</p>`+(D.lastCheck&&!(D.flags||[]).length&&!DC.running?'<div class="sec">✓ No mismatches waiting for review.</div>':'')+(D.flags||[]).slice(0,25).map((f,i)=>`<div class="sec" data-dcd="${i}" style="cursor:pointer"><h4>Needs review · ${i+1} of ${D.flags.length} <span style="text-transform:none;letter-spacing:0">· tap for details</span></h4><b>${cl(f.name)}</b>${tbl(['Field','Yours','Official'],f.diffs.map(x=>[x.label,{h:symHtml(x.old)},{h:symHtml(x.now)}]))}<div class="row"><button data-dcf="${i}">Keep mine</button><button class="pri" data-dck="${i}">Fix to official</button></div></div>`).join('')+((D.flags||[]).length>25?`<p class="mut">Showing the first 25 of ${D.flags.length}. The rest appear as you finish these.</p>`:'')+fxUnknownList();
   if(V.sub==='edits')body=(D.edits||[]).length?`<p class="mut">Every change the app made to an existing card (data fixes, printing changes, quantity changes). Search by card name, field or what changed.</p><input type="search" id="edq" placeholder="Search card, field or change…" value="${esc(V.eq||'')}" oninput="V.eq=this.value;edDraw()" style="width:100%;margin:0 0 8px"><div id="edl">${edList()}</div>`:'<p class="mut">No changes yet.</p>';
   if(V.sub==='sleeves')body='<div class="row"><button class="pri" onclick="slEdit(null)">＋ Add sleeves</button></div><p class="mut">Set how many you own in each color. New decks pick from sleeves that have enough free.</p>'+tbl(['Sleeves','Owned','Assigned deck','In use','Spare',''],D.sleeves.map((s,i)=>[{h:sl(s.color)},{h:`<input type="number" min="0" value="${s.total}" style="width:84px;padding:6px" onchange="setSleeve(${i},this.value)">`},s.deck||'Available',s.inUse,s.total-s.inUse,{h:`<button style="padding:4px 8px" onclick="slEdit(${i})">Edit</button> <button class="danger" style="padding:4px 8px" onclick="slDel(${i})">✕</button>`}]));
@@ -948,7 +957,7 @@ function vMore(m){
   <div class="row"><button onclick="fxOpenBkFolder()">📂 Open my backups folder</button></div>
   <div class="row"><label class="btn">⬆ Restore from a backup file<input type="file" accept=".json,.sqlite,.db,application/json,application/octet-stream" hidden onchange="importData(this.files[0])"></label></div><button class="danger" onclick="resetData()">Erase everything on this device</button>${autoBox()}<p class="mut" id="ver" style="margin-top:18px"></p>`;
   /* More menu in groups; once a page is open the groups fold into one row so the page starts near the top */
-  const T=Object.fromEntries(tabs),GR=[['My stuff',['me','backup','sleeves',...(isNative()?['updates']:[])]],['Tools',['import','imphist','srcs','check','matchups','formats']],['History',['log','swaps','edits']],['Other people',['others']]];
+  const T=Object.fromEntries(tabs),GR=[['My stuff',['me','sets','backup','sleeves',...(isNative()?['updates']:[])]],['Tools',['import','imphist','srcs','check','formats']],['History',['log','swaps','edits']],['Other people',['others']]];
   const btn=k=>T[k]?`<button class="${V.sub===k?'on':''}" onclick="V.sub='${k}';render();scrollTo(0,0)">${T[k]}</button>`:'';
   m.innerHTML=`<h2>More</h2>${V.sub&&T[V.sub]?`<div class="row" style="align-items:center;margin-bottom:6px"><button onclick="V.sub='';render();scrollTo(0,0)" style="flex:0 0 auto">‹ All options</button><b style="flex:1;font-size:17px">${T[V.sub]}</b></div>`:GR.map(([g,ks])=>`<div class="mgrp"><h4>${g}</h4><div class="chips">${ks.map(btn).join('')}</div></div>`).join('')}${body}`;
   if(V.sub==='backup'){checkPersist();autoRefresh();appVersion()}
@@ -1040,7 +1049,7 @@ async function doBackup(share,keys){
     catch(e){return toast('Backup failed: '+String(e&&e.message||e).slice(0,90))}
   }
   const f=new File([blob],name,{type:blob.type});
-  if(share&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'MTG collection backup'});stamp();toast('Backup shared');return render()}catch(e){if(e.name==='AbortError')return}}
+  if(share&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'PokeDeckMaster backup'});stamp();toast('Backup shared');return render()}catch(e){if(e.name==='AbortError')return}}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();stamp();
   toast(share?'Your phone’s share sheet didn’t accept this file, so it was saved to Downloads — send it to Drive from the Files app':'Saved to Downloads');render();
 }
