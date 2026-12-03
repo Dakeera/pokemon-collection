@@ -33,13 +33,17 @@ function aiNeedFmt(){if(dfmt(G.fmt))return true;toast('Choose your deck type fir
 const fxSlug=n=>{n=String(n||'').trim().replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'');return n?n+'-':''};
 const fxDate=ms=>{try{return new Date(ms).toLocaleDateString([],{year:'numeric',month:'short',day:'numeric'})}catch(e){return ''}};
 const fxPl=(n,w,p)=>`${n} ${n===1?w:(p||w+"s")}`;
-function fxMigrate(){if(!D)return;D.matchups=D.matchups||[];D.sims=D.sims||[];D.swaps=D.swaps||[];D.sleeves=D.sleeves||[];
+function fxMigrate(){if(!D)return;D.game=FX_GAME;D.matchups=D.matchups||[];D.sims=D.sims||[];D.swaps=D.swaps||[];D.sleeves=D.sleeves||[];
   // Matchup log: only matchups that have actually been run are listed (drops old "Template / Pending" rows).
   D.matchups.forEach(s=>{if(/MASTER MATCHUP/i.test(s.title||'')&&s.rows)s.rows=s.rows.filter((r,i)=>i===0||!(/template|pending/i.test(String(r[r.length-1]))||String(r[5]).trim()==='-'))})}
 function fxBack(){if(CAM){CAM.close();return true}if(V.view==='decks'&&V.opt!=null&&!$('#modal').classList.contains('open')&&!$('#qafull')){if(OPT.step==='confirm'){OPT.step='';render()}else fxOptClose();return true}const qf=$('#qafull');if(qf){qf.remove();return true}if(IMP.stage==='pick'&&(IMP.qa?V.view==='add':V.view==='more'&&V.sub==='import')&&!$('#modal').classList.contains('open')){if(IMP.kind==='verify'&&IMP.pi===0){fxVerStop();return true}fxQAPrev();return true}if(IMP.stage==='preview'&&!$('#modal').classList.contains('open')&&(IMP.qa?V.view==='add':V.view==='more'&&V.sub==='import')){fxImpCancel();return true}return false}
 async function fxDownload(text,name,type){const blob=new Blob([text],{type:type||'text/plain'});
   if(isNative()){try{const r=await nativeSave(blob,name,false);return toast(r.where?'Saved to '+r.where:'File shared')}catch(e){return toast('Could not save the file: '+String(e&&e.message||e).slice(0,80))}}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();toast('Saved to Downloads')}
+/* Owner rule: PokeDeckMaster and MtG DeckMaster are completely separate. Every file this app writes carries game:'ptcg'
+   (backups and device transfers through D.game, share files directly); fxOpenFile refuses anything else, and deck links use their own
+   prefix (p/P instead of MtG's c/C/j/z) so a Magic link or file can never be opened, restored or imported here. */
+const FX_GAME='ptcg';
 async function fxReadBackup(f){const buf=new Uint8Array(await f.arrayBuffer());let j;
   if(String.fromCharCode(...buf.slice(0,15))==='SQLite format 3'){const SQL=await loadSQL(),db=new SQL.Database(buf),r=db.exec("SELECT value FROM app_state WHERE key='backup_json'");db.close();j=JSON.parse(r[0].values[0][0])}
   else j=JSON.parse(new TextDecoder().decode(buf));
@@ -385,7 +389,7 @@ function fxRowsToItems(rows){if(!rows.length)return null;const hd=rows[0].map(h=
   Object.entries(FXCOL).forEach(([k,al])=>{for(const a of al){const i=hd.indexOf(a);if(i>=0&&!used.has(i)){col[k]=i;used.add(i);break}}});
   if(col.name==null)return null;
   return rows.slice(1).map(r=>{const g=k=>col[k]==null?'':String(r[col[k]]??'').trim();let setc=g('setc'),setn=g('setn');if(!setc&&setn&&/^[A-Za-z0-9]{2,6}$/.test(setn)){setc=setn;setn=''}
-    const f=g('foil').toLowerCase(),fin=/etch/.test(f)?'Etched Foil':(/^(foil|true|yes|y|1)$/.test(f)||(/foil/.test(f)&&!/non/.test(f)))?'Foil':'Normal';
+    const f=g('foil').toLowerCase(),fin=/etch|rev/.test(f)?'Reverse Holo':(/^(foil|holo|true|yes|y|1)$/.test(f)||(/foil|holo/.test(f)&&!/non/.test(f)))?'Holo':'Normal';
     return {name:g('name'),qty:Math.max(1,parseInt(g('qty'))||1),set:setc.toLowerCase(),setn,num:g('num'),fin,price:g('price'),src:g('src'),notes:g('notes'),sid:g('sid'),section:''}}).filter(x=>x.name)}
 function fxParseList(text){const out=[];let section='';
   String(text).split(/\r?\n/).forEach(l=>{l=l.trim();if(!l||/^(\/\/|#)/.test(l))return;
@@ -393,7 +397,7 @@ function fxParseList(text){const out=[];let section='';
     if(/^name\s+/i.test(l)&&!/^\d/.test(l))return;
     const m=l.match(/^(\d+)\s*x?\s+(.+)$/i);let qty=1,rest=l;if(m){qty=+m[1];rest=m[2]}
     rest=rest.replace(/\s+#!?\S.*$/,'').replace(/\s+\^.*$/,'');let fin='Normal';
-    if(/\*F\*|\(foil\)/i.test(rest)){fin='Foil';rest=rest.replace(/\*F\*|\(foil\)/ig,'')}if(/\*E\*/i.test(rest)){fin='Etched Foil';rest=rest.replace(/\*E\*/ig,'')}
+    if(/\*F\*|\(foil\)/i.test(rest)){fin='Holo';rest=rest.replace(/\*F\*|\(foil\)/ig,'')}if(/\*E\*/i.test(rest)){fin='Reverse Holo';rest=rest.replace(/\*E\*/ig,'')}
     rest=rest.trim();let set='',num='';const p=rest.match(/^(.*?)\s+[\(\[]([A-Za-z0-9]{2,6})[\)\]](?:\s+([A-Za-z0-9\-★]+))?$/);if(p){rest=p[1];set=p[2].toLowerCase();num=p[3]||''}
     rest=rest.trim();if(rest)out.push({name:rest,qty,set,setn:'',num,fin,price:'',src:'',notes:'',sid:'',section})});return out}
 function fxParseAny(text){const rows=fxCSV(text),first=(rows[0]||[]).map(h=>String(h).trim().toLowerCase());
@@ -437,7 +441,7 @@ async function fxImpStart(items,kind){
   Object.assign(IMP,{stage:'work',kind,items});render();
   try{if(kind==='deck'){items.forEach(x=>{const c=findCard(x.name);if(c){x.own=c;x.name=c.name}});const need=items.filter(x=>!x.own);if(need.length)await fxResolve(need,fxImpProg);need.forEach(x=>{if(x.card)x.name=x.card.name})}
     else await fxResolve(items,fxImpProg)}
-  catch(e){IMP.stage='idle';render();return toast('Couldn’t reach Scryfall to look the cards up — check your internet connection and try again')}
+  catch(e){IMP.stage='idle';render();return toast('Couldn’t reach TCGdex to look the cards up — check your internet connection and try again')}
   IMP.stage=IMP.qa&&kind==='collection'?'pick':'preview';IMP.pi=0;render();scrollTo(0,0)}
 async function fxImpFile(f){if(!f)return;let t;try{t=await fxFileText(f)}catch(e){return toast('Couldn’t read that file'+(/\.xlsx?$/i.test(f.name)?' (Excel files need internet the first time)':''))}fxImpStart(fxParseAny(t),'collection')}
 function fxImpText(){fxImpStart(fxParseAny(IMP.text||''),'collection')}
@@ -507,7 +511,7 @@ function fxImportView(){
   <div class="row"><label class="btn pri">📄 Choose a file (CSV, text or Excel)<input type="file" accept=".csv,.tsv,.txt,.xlsx,.xls,text/*" hidden onchange="fxImpFile(this.files[0]);this.value=''"></label></div>
   <div class="f"><label>…or paste a list (one card per line)</label><textarea rows="5" placeholder="4 Lightning Bolt&#10;1 Sol Ring (C21) 263&#10;2x Llanowar Elves *F*" oninput="IMP.text=this.value">${esc(IMP.text)}</textarea></div><div class="row"><button onclick="fxImpText()">Read pasted list</button></div>
   <details class="g"><summary>📝 Template and guide for building your own file</summary><p class="mut">Download the template, fill in one card per row in Excel or Google Sheets, save it as CSV, then choose it above. Only the card name is required; set code + collector number pick the exact artwork.</p><div class="row"><button onclick="fxTemplate()">⬇ CSV template</button><button onclick="fxGuide()">⬇ Guide (text file)</button></div>
-  ${tbl(['Column','What goes in it'],[['Name','Card name (required)'],['Quantity','Copies — blank means 1'],['Set code','3–5 letters at the bottom-left of the card, e.g. M11'],['Collector number','The number next to the set code'],['Finish','Normal, Foil or Etched Foil'],['Price / Notes','Optional']])}</details>
+  ${tbl(['Column','What goes in it'],[['Name','Card name (required)'],['Quantity','Copies — blank means 1'],['Set code','3–5 letters at the bottom-left of the card, e.g. M11'],['Collector number','The number next to the set code'],['Finish','Normal, Holo or Reverse Holo'],['Price / Notes','Optional']])}</details>
   <details class="g"><summary>🌐 Import from another website or app</summary><p class="mut">These let you build a collection (several by scanning with your camera) and export it as a CSV file. Export there, then use “Choose a file” above — the columns are recognised automatically.</p><ul style="padding-left:18px;margin:6px 0">
   ${site('Moxfield','https://moxfield.com','collection and decks; export the collection as CSV')}${site('Archidekt','https://archidekt.com','collection and decks; CSV export')}${site('ManaBox','https://manabox.app','phone app with a fast card scanner; Collection → top-right menu → export CSV')}${site('Deckbox','https://deckbox.org','inventory export as CSV')}${site('MTGGoldfish','https://www.mtggoldfish.com','collection export as CSV')}</ul><p class="mut" style="font-size:12px">Other scanner apps (Delver Lens, Dragon Shield, TCGplayer) also export CSV files with a card-name column, which is all this import needs. Their menus change over time, so look for “Export” or “Download CSV”.</p></details>
   <h3>Import a deck list</h3><p class="mut">Paste a deck exported as text from Moxfield, Archidekt, MTG Arena or most deck sites (lines like “1 Sol Ring”). A line that says “Commander” before a card marks the commander; sideboard and maybeboard sections are skipped.</p>
@@ -582,7 +586,7 @@ function fxMatchups(){const ms=D.matchups.find(x=>/MASTER MATCHUP/i.test(x.title
       ['Draws / stalled games',String(s.dr),''],['Average game length',s.avg+' turns','']])}
     ${s.bo3?`<div class="sec"><h4>Side deck swaps for games 2–3</h4>${[['a',s.planA],['b',s.planB]].map(([k,P])=>`<p class="mut" style="margin:4px 0"><b>${k==='a'?A:B}:</b> ${P&&P.length?esc(Object.entries(P.reduce((o,[i,x])=>{const key=`${x} → ${i}`;o[key]=(o[key]||0)+1;return o},{})).map(([t,n])=>`${n}× ${t}`).join(', ')):'no swaps (no side deck, or nothing better for this matchup)'}</p>`).join('')}</div>`:''}
     ${(s.unkA||[]).length||(s.unkB||[]).length?`<p class="mut" style="font-size:12px">Cards the simulator had no data for (treated as plain 3-mana spells): ${esc([...(s.unkA||[]),...(s.unkB||[])].slice(0,30).join(', '))}</p>`:''}
-    ${s.v>=2&&s.txt!=null?`<p class="mut" style="font-size:12px">${s.txt?`Card text: ${s.txt} of ${s.tot} cards used Scryfall’s current rules text; the rest used the text saved on the card.`:'Card text: Scryfall couldn’t be reached, so the text saved on each card was used.'}</p>`:''}
+    ${s.v>=2&&s.txt!=null?`<p class="mut" style="font-size:12px">${s.txt?`Card text: ${s.txt} of ${s.tot} cards used TCGdex’s current rules text; the rest used the text saved on the card.`:'Card text: TCGdex couldn’t be reached, so the text saved on each card was used.'}</p>`:''}
     ${s.cards?`<details class="g"><summary>📊 Card report</summary><p class="mut">“Wins when drawn” is the deck’s win rate in games where that card was drawn. “Stuck in hand” counts games where it stayed in hand although there were enough lands — usually because the right colors were missing.</p><h4>${A}</h4>${simCardTbl(s,0)}<h4>${B}</h4>${simCardTbl(s,1)}</details>`:''}
     ${s.note?`<div class="sec"><h4>AI commentary</h4><pre style="white-space:pre-wrap">${esc(s.note)}</pre></div>`:''}
     <div class="row">${s.log?`<button onclick="fxSimLog('${s.id}')">👁 Watch a sample game</button>`:''}<button data-rw onclick="fxSimCopy('${s.id}')">📋 Copy AI prompt</button><button data-rw onclick="fxSimAsk('${s.id}')">✨ Ask an AI (uses your key)</button></div>
@@ -668,7 +672,7 @@ async function fxSimAsk(id){const s=simGet(id);if(!s)return;if(!(await ask(s.not
 
 /* ---------- card prices (Scryfall, USD) and collection sorting ---------- */
 const fxMoney=v=>'$'+(Math.round(v*100)/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
-const fxUnit=c=>{const p=(c&&c.price)||{},n=+p.n||0,f=+p.f||n,e=+p.e||f;return {Normal:n||f||e,Foil:f||n,'Etched Foil':e||n}};
+const fxUnit=c=>{const p=(c&&c.price)||{},n=+p.n||0,f=+p.f||n,e=+p.e||f;return {Normal:n||f||e,Holo:f||n,'Reverse Holo':e||n}};
 /* Per-copy value: each copy is priced by its own verified printing (copies 2+ in c.cps carry their own Scryfall price); copies without their own printing use the card's price. Finishes are handed out to the copies in order (Normal first, then Foil, …). */
 function fxCopyVals(c){if(!c)return [];const fm=finMapOf(c),fins=[];Object.keys(fm).forEach(k=>{for(let i=0;i<(fm[k]||0);i++)fins.push(k)});const out=[];
   for(let i=0;i<c.qty;i++){const own=i?(c.cps||[])[i-1]:null,src=own&&own.price?own:c,u=fxUnit(src),fin=fins[i]||'Normal';
@@ -692,13 +696,13 @@ async function fetchPrices(force){if(PRBUSY||!D)return;const stale=c=>!c.custom&
       const j=await r.json(),byId=new Map((j.data||[]).map(x=>[x.id,x]));ch.forEach(x=>{const y=byId.get(x.scryId);if(y&&y.prices){x.price=fxPriceOf(y);x.priceAt=today();got++}});persist()}}catch(e){}
   PRBUSY=false;if(got&&V.view==='collection'&&!$('#modal').classList.contains('open')&&document.activeElement?.id!=='q'){const y=scrollY;render();scrollTo(0,y)}}
 function fxPriceRow(c){if(!c||!findCard(c.name))return '';if(!c.price&&!fxHasCopyPrices(c))return '';
-  const L=fxCopyVals(c),cnt=L.filter(x=>x.cnt),wait=L.filter(x=>!x.cnt&&x.v),at=`<span style="font-weight:400;font-size:11px">(Scryfall${c.priceAt?', '+esc(c.priceAt):''})</span>`,
+  const L=fxCopyVals(c),cnt=L.filter(x=>x.cnt),wait=L.filter(x=>!x.cnt&&x.v),at=`<span style="font-weight:400;font-size:11px">(TCGdex${c.priceAt?', '+esc(c.priceAt):''})</span>`,
     note=n=>`<div class="mut" style="font-size:12px;margin:4px 0 0">${n===1&&c.qty===1?'This card isn’t':`${n} ${n===1?'copy isn’t':'copies aren’t'}`} counted in your collection value until ${n===1?'its':'their'} artwork is verified (🎨).</div>`;
   if(!sum(L,x=>x.v))return `<div class="kv"><span>Price</span><b class="mut">no price listed</b></div>`;
   if(c.qty>1&&(fxHasCopyPrices(c)||wait.length)){return `<div class="kv"><span>Value per copy ${at}</span><b></b></div>${L.map(x=>`<div class="kv" style="padding-left:10px"><span style="font-weight:400">Copy ${x.k} · ${esc(x.lab)}${x.fin!=='Normal'?' · '+esc(x.fin):''}</span><b>${!x.v?'<span class="mut">no price</span>':x.cnt?fxMoney(x.v):`<span class="mut" title="Not counted until the artwork is verified">(${fxMoney(x.v)})</span>`}</b></div>`).join('')}<div class="kv" style="border-top:1px solid var(--card2);margin-top:4px;padding-top:6px"><span><b>${wait.length?`Counted value (${cnt.length} of ${c.qty} copies)`:`Total value of all ${c.qty} copies`}</b></span><b style="color:var(--gold)">${fxMoney(sum(cnt,x=>x.v))}</b></div>${wait.length?note(wait.length):''}`}
   const u=fxUnit(c),fm=finMapOf(c),ks=Object.keys(fm).filter(k=>fm[k]>0),each=ks.map(k=>`${fxMoney(u[k]??u.Normal)}${ks.length>1?' '+esc(k):''}`).join(' · ');
   return `<div class="kv"><span>Price ${at}</span><b>${each} each${c.qty>1&&!wait.length?` · ${fxMoney(fxVal(c))} total`:''}</b></div>${wait.length?note(wait.length):''}`}
-const fxTotalTile=()=>{const v=sum(D.cards,fxVal);return v?`<div title="Estimated from Scryfall market prices — only cards with verified artwork are counted"><b>${fxMoney(v)}</b>est. value</div>`:''};
+const fxTotalTile=()=>{const v=sum(D.cards,fxVal);return v?`<div title="Estimated from TCGdex market prices — only cards with verified artwork are counted"><b>${fxMoney(v)}</b>est. value</div>`:''};
 const fxDeckValue=d=>{const v=sum(d.cards,e=>e.qty*fxEach(findCard(e.name)));return v?`<span>Value ${fxMoney(v)}</span>`:''};
 const FXSORT=[['','Sort: original order'],['new','Sort: newest added first'],['az','Sort: name A → Z'],['za','Sort: name Z → A'],['qty','Sort: most copies first'],['mvlo','Sort: mana value, low → high'],['mvhi','Sort: mana value, high → low'],['prhi','Sort: price, high → low'],['prlo','Sort: price, low → high'],['total','Sort: total value, high → low'],['type','Sort: card type'],['color','Sort: color']];
 const fxSortKey=()=>{if(V.sort==null){try{V.sort=localStorage.getItem('ptcg_sort_v1')||''}catch(e){V.sort=''}}return V.sort};
@@ -739,6 +743,7 @@ const fxWho=(name,uid)=>`<b>${esc(name||'(no name)')}</b>${uid?` <span class="mu
 
 /* ---------- one way in for every file: backup, share file, or someone else's backup ---------- */
 async function fxOpenFile(f,hint){if(!f)return;let j;try{j=await fxReadBackup(f)}catch(e){return toast('That file isn’t a PokeDeckMaster backup or share file')}
+  if(!j||j.game!==FX_GAME)return /mtg/i.test(String(j&&j.kind||''))||(j&&Array.isArray(j.cards)&&!j.game)?fxOtherApp('file'):toast('That file isn’t a PokeDeckMaster backup or share file');
   if(j.kind==='ptcg-share')return fxGotShare(j);if(j.xfer)return fxGotDevice(j);return fxGotBackup(j,f,hint)}
 async function fxRestoreAsk(j){let m=`Restore this backup? It replaces everything currently in the app (${D.cards.length} card titles, ${fxPl(D.decks.length,'deck')}).`;
   if(j.updated&&D.updated&&j.updated<D.updated-60000&&D.cards.length)m+=`\n\n⚠ This backup is OLDER than what is in the app now.\nBackup last changed: ${new Date(j.updated).toLocaleString()}\nApp last changed: ${new Date(D.updated).toLocaleString()}\nAnything you changed since then will be lost.`;
@@ -845,7 +850,7 @@ async function fxGiveApply(i,P,rec,who,nm){const d=D.decks[i],keep=['name','colo
 async function fxShareData(scope,i){const keep=['name','colors','cost','cmc','type','subtype','power','toughness','text','keywords','qty','finish','set','setName','cn','scryId','art','art2','leg','legAt','price','priceAt','verified','custom'];
   let decks=D.decks.map(d=>({name:d.name,format:d.format,commander:d.commander||'',cards:d.cards.map(e=>({name:e.name,qty:e.qty,finish:e.finish||'Normal',...(e.side>0?{side:e.side}:{})})),tokens:d.tokens||[]})),cards=D.cards;
   if(scope==='deck'){decks=[decks[i]];const s=new Set(decks[0].cards.map(e=>norm(e.name)));cards=cards.filter(c=>s.has(norm(c.name)))}
-  const body={kind:'ptcg-share',v:1,scope,uid:D.uid,name:D.owner||'Collection',updated:D.updated||Date.now(),pub:D.keys?D.keys.pub:null,cards:cards.map(c=>{const o={};keep.forEach(k=>{if(c[k]!=null)o[k]=c[k]});return o}),decks};
+  const body={kind:'ptcg-share',game:FX_GAME,v:1,scope,uid:D.uid,name:D.owner||'Collection',updated:D.updated||Date.now(),pub:D.keys?D.keys.pub:null,cards:cards.map(c=>{const o={};keep.forEach(k=>{if(c[k]!=null)o[k]=c[k]});return o}),decks};
   const im={};cards.forEach(c=>{if(c.custom&&CIMG[c.name])im[c.name]=CIMG[c.name]});if(Object.keys(im).length)body.customImgs=im;
   const txt=JSON.stringify(body),sig=await fxSign(txt);return JSON.stringify(Object.assign(JSON.parse(txt),{sig}))}
 async function fxSend(text,name){const blob=new Blob([text],{type:'application/json'});
@@ -863,14 +868,14 @@ async function fxPackDeck(d){const lines=[d.name,d.format||'',d.commander||'',D.
   if(!D.keys)await fxKeys();let txt=lines.join('\n')+'\n'+L.join('|')+(S.length?'\nside:'+S.join('|'):'');
   /* signed with this collection's key, so the receiver can check who it came from (same key as share files) */
   if(D.keys&&D.keys.pub){txt+='\nk:'+D.keys.pub.x+'.'+D.keys.pub.y;const s=await fxSign(txt);if(s)txt+='\ns:'+s}
-  const b=new TextEncoder().encode(txt);let out=b,z='C';try{if(window.CompressionStream){out=new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());z='c'}}catch(e){}
+  const b=new TextEncoder().encode(txt);let out=b,z='P';try{if(window.CompressionStream){out=new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());z='p'}}catch(e){}
   return z+fxB64(out).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 const fxUnL=x=>String(x||'').split('|').filter(Boolean).map(x=>{const m=x.match(/^(\d+)\*(.*)$/),q=m?+m[1]:1,v=m?m[2]:x;const k=v.match(/^#([^:]+):(.+)$/);return k?[q,'',k[1],k[2]]:[q,v]});
 async function fxUnpack(s){const z=s[0];
-  if(z==='c'||z==='C'){let b=fxUnB64(s.slice(1).replace(/-/g,'+').replace(/_/g,'/'));if(z==='c')b=new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  if(z==='p'||z==='P'){let b=fxUnB64(s.slice(1).replace(/-/g,'+').replace(/_/g,'/'));if(z==='p')b=new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
     const all=new TextDecoder().decode(b),t=all.split('\n'),u=t[4]||'',uid=u.length===32?u.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5'):u;
     const kl=t.find(x=>/^k:/.test(x)),sl=t.find(x=>/^s:/.test(x)),kx=kl?kl.slice(2).split('.'):null,signed=sl?all.slice(0,all.lastIndexOf('\ns:')):'';
-    return {n:t[0],f:t[1],c:t[2],o:t[3],u:uid,pub:kx&&kx.length===2?{kty:'EC',crv:'P-256',x:kx[0],y:kx[1],ext:true}:null,sig:sl?sl.slice(2):'',signed,l:fxUnL(t[5]),ls:fxUnL((t.find(x=>/^side:/.test(x))||'').slice(5))}}let b=fxUnB64(s.slice(1).replace(/-/g,'+').replace(/_/g,'/'));if(z==='z')b=new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());return JSON.parse(new TextDecoder().decode(b))}
+    return {n:t[0],f:t[1],c:t[2],o:t[3],u:uid,pub:kx&&kx.length===2?{kty:'EC',crv:'P-256',x:kx[0],y:kx[1],ext:true}:null,sig:sl?sl.slice(2):'',signed,l:fxUnL(t[5]),ls:fxUnL((t.find(x=>/^side:/.test(x))||'').slice(5))}}return null}
 /* Deck links: a TinyURL short link (needs internet). Offline, the app offers an app-only link that carries the compact deck code itself. */
 /* “Nick's Collection - Rakdos Aggro” — a deck's name with its owner, for sharing and for other people's decks */
 const fxDeckTitle=(d,owner)=>{const o=owner!=null?owner:(RO?(RO.given||RO.name):D.owner)||'';return o?`${o} - ${d.name}`:d.name};
@@ -912,10 +917,18 @@ async function fxDeckTextCopy(i){const t=fxDeckText(D.decks[i]);try{await naviga
 function fxCardObj(c,src,n,fin){const f=c.card_faces?.[0]||c,L={W:'White',U:'Blue',B:'Black',R:'Red',G:'Green'},ci=(c.color_identity||[]).map(x=>L[x]).join('/'),tl=c.type_line||f.type_line||'';
   return {name:c.name,source:src,colors:ci||(/Land/.test(tl)?'Land':'Colorless'),cost:c.mana_cost||f.mana_cost||'None',cmc:String(c.cmc??0),type:catOf(c),subtype:(tl.split(' — ')[1]||'None'),power:f.power||'None',toughness:f.toughness||'None',
     text:c.oracle_text||f.oracle_text||'',keywords:(c.keywords||[]).join(', ')||'None',legal:c.legalities?.commander==='banned'?'Restricted: Banned in Commander':'None (Sanctioned Legal)',qty:n,finish:fin||'Normal',status:'Added in app'}}
-async function fxOpenLink(text){const m=String(text||'').match(/[#?&]d=([A-Za-z0-9_\-]+)/);if(!m){const sh=String(text||'').match(/https?:\/\/(?:www\.)?(?:tinyurl\.com|is\.gd)\/[A-Za-z0-9_\-]+/i);if(sh)return fxOpenShort(sh[0]);return toast('That doesn’t look like a deck link')}let o;try{o=await fxUnpack(m[1]);if(!o||!Array.isArray(o.l)||!o.n)throw 0}catch(e){return toast('That deck link is damaged or incomplete')}
+/* An MtG DeckMaster file or deck link was opened here: explain, and point to the right app (owner request: “feels guided”).
+   Links open on MtG DeckMaster's own deck page (which starts its Android app or its website); files can't be handed over, so it says how to open them there. */
+const FX_SIBLING={name:'MtG DeckMaster',what:'Magic: The Gathering cards',site:'https://dakeera.github.io/mtg-collection/',apk:'https://github.com/Dakeera/mtg-collection/releases/latest'};
+function fxOtherGo(u){if(isNative())window.open(u,'_system');else window.open(u,'_blank','noopener')}
+function fxOtherApp(kind,code){const O=FX_SIBLING,link=kind==='link';
+  fxAsk(link?`This deck is from ${O.name}`:`This file is from ${O.name}`,`<p>${O.name} is a separate app for ${O.what}. Its ${link?'decks':'backups and share files'} can only be opened there, so nothing was changed here.</p>`+
+    (link?'':`<p class="mut">In ${O.name}: More → My profile → “Open a file”, then choose this file.</p>`),
+    [link?{t:`Open the deck in ${O.name}`,cls:'pri',fn:()=>fxOtherGo(O.site+'d/?d='+code)}:{t:`Open ${O.name}`,cls:'pri',fn:()=>fxOtherGo(isNative()?O.apk:O.site)},{t:'Cancel'}])}
+async function fxOpenLink(text){const m=String(text||'').match(/[#?&]d=([A-Za-z0-9_\-]+)/);if(m&&(!/^[pP]/.test(m[1])||/mtg-collection/i.test(String(text))))return fxOtherApp('link',m[1]);if(!m){const sh=String(text||'').match(/https?:\/\/(?:www\.)?(?:tinyurl\.com|is\.gd)\/[A-Za-z0-9_\-]+/i);if(sh)return fxOpenShort(sh[0]);return toast('That doesn’t look like a deck link')}let o;try{o=await fxUnpack(m[1]);if(!o||!Array.isArray(o.l)||!o.n)throw 0}catch(e){return toast('That deck link is damaged or incomplete')}
   const n=sum(o.l,x=>+x[0]||0);fxAsk('A deck was shared with you',`<div class="sec"><b>${esc((o.o?o.o+' - ':'')+o.n)}</b> <span class="mut">· ${esc(o.f||'')} · ${fxPl(n,'card')}</span><br>from ${fxWho(o.o||'someone',o.u)}</div><p class="mut">Links aren’t signed, so the sender can’t be verified. The deck is view-only until you copy it to your own decks.</p>`,[{t:'👁 View the deck',cls:'pri',fn:()=>fxLinkImport(o)},{t:'Cancel'}])}
 async function fxLinkImport(o){toast('Looking the cards up…');const it=side=>([q,nm,st,cn])=>({name:String(nm||''),qty:+q||1,set:st||'',num:cn||'',sid:'',side}),items=[...o.l.map(it(false)),...(o.ls||[]).map(it(true))],need=[];
-  items.forEach(x=>{const c=x.name&&findCard(x.name);if(c)x.own=c;else need.push(x)});try{if(need.length)await fxResolve(need)}catch(e){return toast('Couldn’t reach Scryfall to look the cards up — check your internet connection')}
+  items.forEach(x=>{const c=x.name&&findCard(x.name);if(c)x.own=c;else need.push(x)});try{if(need.length)await fxResolve(need)}catch(e){return toast('Couldn’t reach TCGdex to look the cards up — check your internet connection')}
   items.forEach(x=>{if(!x.own&&x.card){const c=findCard(x.card.name);if(c)x.own=c;else if(!x.name)x.name=x.card.name}});
   const cards=[],seen=new Set();items.forEach(x=>{const src=x.own||(x.card&&Object.assign(fxCardObj(x.card,'',x.qty),{art:sImg(x.card),set:x.card.set,setName:x.card.set_name,cn:x.card.collector_number,scryId:x.card.id,leg:legOf(x.card.legalities)}));if(!src)return;x.name=src.name;if(seen.has(norm(src.name))){const c=cards.find(y=>norm(y.name)===norm(src.name));if(c)c.qty+=x.qty;return}seen.add(norm(src.name));const c=JSON.parse(JSON.stringify(src));delete c.source;c.qty=x.qty;cards.push(c)});
   /* Signed links are checked with the sender's key. A verified deck joins that person's entry in Other collections (grouped by sender);
@@ -977,12 +990,12 @@ async function fxBAdd(k,dl){const n=FXB[k];if(n==null)return;const y=document.ge
 let BSC={q:'',list:null,t:0,busy:false};
 function fxBScry(q){const el=document.getElementById('bscry');if(V.bown||!el){clearTimeout(BSC.t);if(el)el.innerHTML='';return}
   if(q.length<3){el.innerHTML='<p class="mut">Type at least 3 letters to also search cards you don’t own.</p>';return}
-  if(BSC.q===q&&BSC.list)return fxBScryDraw();el.innerHTML='<p class="mut">Searching Scryfall…</p>';clearTimeout(BSC.t);
+  if(BSC.q===q&&BSC.list)return fxBScryDraw();el.innerHTML='<p class="mut">Searching TCGdex…</p>';clearTimeout(BSC.t);
   BSC.t=setTimeout(async()=>{if(V.bown)return;const r=await scry('/cards/search?order=name&unique=cards&q='+encodeURIComponent(q));if((V.bq||'').toLowerCase()!==q)return;
     BSC={q,list:r&&r.data?r.data.filter(c=>!findCard(c.name)).slice(0,25):[],err:!r&&scry.st!==404,t:0};fxBScryDraw()},500)}
 function fxBScryDraw(){const el=document.getElementById('bscry');if(!el)return;const L=BSC.list||[];
-  el.innerHTML=`<h4 style="margin:12px 0 4px">Not in your collection — from Scryfall</h4>`+(BSC.err?'<p class="mut">Couldn’t reach Scryfall — check your internet connection.</p>':L.length?L.map((c,k)=>`<div class="res" style="cursor:default;flex-wrap:wrap"><span style="flex:1;min-width:0">${esc(c.name)} ${costHtml(c.mana_cost||c.card_faces?.[0]?.mana_cost||'')}<br><span class="mut" style="font-size:12px">${esc(c.type_line||'')} · you don’t own it</span></span>
-    <span style="display:flex;align-items:center;gap:6px;flex:0 0 auto"><input id="bnq${k}" type="number" min="1" value="1" style="width:56px;padding:6px"><button class="pri" style="padding:6px 10px" onclick="fxBNew(${k})">＋ Add</button></span></div>`).join(''):'<p class="mut">No other cards match on Scryfall.</p>')}
+  el.innerHTML=`<h4 style="margin:12px 0 4px">Not in your collection — from TCGdex</h4>`+(BSC.err?'<p class="mut">Couldn’t reach TCGdex — check your internet connection.</p>':L.length?L.map((c,k)=>`<div class="res" style="cursor:default;flex-wrap:wrap"><span style="flex:1;min-width:0">${esc(c.name)} ${costHtml(c.mana_cost||c.card_faces?.[0]?.mana_cost||'')}<br><span class="mut" style="font-size:12px">${esc(c.type_line||'')} · you don’t own it</span></span>
+    <span style="display:flex;align-items:center;gap:6px;flex:0 0 auto"><input id="bnq${k}" type="number" min="1" value="1" style="width:56px;padding:6px"><button class="pri" style="padding:6px 10px" onclick="fxBNew(${k})">＋ Add</button></span></div>`).join(''):'<p class="mut">No other cards match on TCGdex.</p>')}
 async function fxBNew(k){const c=(BSC.list||[])[k],d=D.decks[V.deck];if(!c||!d)return;const q=Math.max(1,parseInt(document.getElementById('bnq'+k)?.value,10)||1);
   let src=canonSrc(String(V.bsrc||'').trim());if(!src){toast('Say where the new cards come from first (the box above)');document.getElementById('bsrc')?.focus();return}
   if(isCustomSrc(src))return toast('“Custom Cards” is only for custom cards — pick another “Pulled from”');if(!allSources().some(s=>s.toLowerCase()===src.toLowerCase()))src=autoNumber(src);
@@ -1141,7 +1154,7 @@ const fxIsCmdSrc=s=>/commander|precon|\bdeck\b/i.test(s)&&!/booster|bundle|prere
 /* the set named in a “Pulled from” text: longest set name (or short form like “Duskmourn Commander”) found as whole words; a commander-deck source moves to that set’s Commander set */
 function fxSetIn(src,S){const t=snorm(src);let best=null,bl=0;for(const [k,L] of S.al){if(k.length<=bl||!t.includes(k))continue;const ex=L.filter(x=>snorm(x.n)===k),one=ex.length===1?ex[0]:L.length===1?L[0]:null;if(one){best=one;bl=k.length}}
   if(best&&best.t!=='commander'&&fxIsCmdSrc(src)){const cs=S.s.filter(x=>x.t==='commander'&&x.p===best.c);if(cs.length===1)best=cs[0]}return best}
-/* every printing of a card (cached) — [] when Scryfall doesn't know it, null when Scryfall couldn't be reached */
+/* every printing of a card (cached) — [] when Scryfall doesn't know it, null when TCGdex couldn't be reached */
 async function fxPrintsAll(n){const r=await scry(fxPrintsUrl(n));if(!r)return scry.st===404?[]:null;let pr=r.data||[],nx=r.has_more&&r.next_page;while(nx){const r2=await scry(nx);if(!r2||!r2.data)break;pr=pr.concat(r2.data);nx=r2.has_more&&r2.next_page}return pr}
 /* a source with no set in its name (e.g. a precon called just “Blight Curse Commander Deck 1”): the one set that contains ALL its cards */
 async function fxSrcInfer(src,S){if(!fxIsCmdSrc(src))return null;const cards=D.cards.filter(c=>isReal(c)&&!c.custom&&!fxBasic(c)&&cardSources(c).includes(src)).slice(0,12);if(cards.length<3)return null;
@@ -1166,11 +1179,11 @@ const svMsg=t=>{SV.msg=t;const e=document.getElementById('svmsg');if(e)e.textCon
 async function fxSrcVerify(auto){if(SV.running||RO)return;if(!navigator.onLine){if(!auto)toast('You’re offline — try again when connected');return}
   const todo=D.cards.filter(c=>isReal(c)&&!c.custom&&!fxBasic(c)&&!c.noAuto&&fxUnverifiedCopies(c)>0);let one=0;
   SV={running:true,msg:'',ok:[],unsure:[],cand:[]};if(!auto)render();let stopped=false;svMsg('Loading the list of WotC sets…');
-  const S=await fxSets();if(!S){SV.running=false;SV.msg='Couldn’t load the list of sets from Scryfall — it tries again next time.';render();return}
+  const S=await fxSets();if(!S){SV.running=false;SV.msg='Couldn’t load the list of sets from TCGdex — it tries again next time.';render();return}
   const memo=new Map();
   for(let i=0;i<todo.length;i++){if(RO){stopped=true;break}while(fxBusy())await new Promise(z=>setTimeout(z,700));const c=todo[i];svMsg(`Checking ${i+1} of ${todo.length}…`);
     if(c.noAuto||!fxUnverifiedCopies(c))continue;const srcs=cardSources(c).filter(s=>!isCustomSrc(s));
-    const pr=await fxPrintsAll(c.name);if(pr===null){stopped=true;break}if(!pr.length){SV.unsure.push([c.name,'not found on Scryfall']);continue}
+    const pr=await fxPrintsAll(c.name);if(pr===null){stopped=true;break}if(!pr.length){SV.unsure.push([c.name,'not found on TCGdex']);continue}
     {const pp=fxPaper(pr);if(pp.length===1){if(fxOneApply(c,pp[0])){one++;SV.ok.push(c.name)}continue}}
     /* the “Pulled from” rule only ever touches cards with NO verified copy */
     if(fxCopyList(c).some(Boolean)||!srcs.some(s=>!SV_SKIP.test(s)))continue;
@@ -1180,7 +1193,7 @@ async function fxSrcVerify(auto){if(SV.running||RO)return;if(!navigator.onLine){
     SV.cand.push({name:c.name,p:res[0].p,src:srcs.join(', ')})}
   SV.running=false;const C=SV.cand;if(one){saveArt();save()}
   SV.msg=stopped?`Paused — Scryfall stopped answering (or you went offline). Tap the button to carry on; cards already checked are remembered for 24 hours.`:`Checked: ${fxPl(C.length,'card')} can be verified from their “Pulled from”, ${SV.unsure.length} left for you to check.`;render();
-  if(!C.length){if(!stopped){D.srcv4=today();save()}if(!auto||one)toast(stopped?'Verification paused — Scryfall stopped answering':one?`✓ Artwork verified for ${fxPl(one,'card')} with only one printing`:'No cards could be verified from their “Pulled from”');return}
+  if(!C.length){if(!stopped){D.srcv4=today();save()}if(!auto||one)toast(stopped?'Verification paused — TCGdex stopped answering':one?`✓ Artwork verified for ${fxPl(one,'card')} with only one printing`:'No cards could be verified from their “Pulled from”');return}
   /* owner's choice: a card whose pull sources all point to exactly ONE printing is verified automatically (every copy); anything uncertain stays for the user */
   C.forEach(x=>{const e=findCard(x.name);if(!e||e.noAuto||fxCopyList(e).some(Boolean))return;/* never touches a card with ANY verified copy */
     if(!fxVerifyPrint(x.name,x.p,'from “Pulled from”',true))return;if(e.qty>1){const n=fxSetCopies(e,x.p,e.qty-1);if(n)logEdit(e.name,`Printing (copies 2–${e.qty})`,'(not verified)',`${x.p.set_name} #${x.p.collector_number} ✓ ×${n} (from “Pulled from”)`)}SV.ok.push(x.name)});SV.cand=[];if(!stopped)D.srcv4=today();saveArt();save();
@@ -1191,7 +1204,7 @@ function fxSrcAuto(){setTimeout(()=>{try{fxImgKeepSoon()}catch(e){}},3000);try{c
 /* Card pictures saved by the service worker (300 MB limit) — ask it for the size / to clear */
 function fxSwMsg(type,x){return new Promise(ok=>{const c=navigator.serviceWorker&&navigator.serviceWorker.controller;if(!c)return ok(null);const ch=new MessageChannel();ch.port1.onmessage=e=>ok(e.data);setTimeout(()=>ok(null),4000);c.postMessage(Object.assign({type},x||{}),[ch.port2])})}
 /* tell the service worker which pictures belong to VERIFIED artwork of cards in the collection — those are kept outside the 300 MB limit */
-function fxKeepUrls(){const S=new Set(),add=u=>{if(u&&/cards\.scryfall\.io/.test(u)){S.add(u);S.add(u.replace('/normal/','/large/'));S.add(u.replace('/large/','/normal/'))}};
+function fxKeepUrls(){const S=new Set(),add=u=>{if(u&&/cards\.scryfall\.io|assets\.tcgdex\.net/.test(u)){S.add(u);S.add(u.replace('/normal/','/large/'));S.add(u.replace('/large/','/normal/'))}};
   D.cards.forEach(c=>{if(c.custom)return;if(c.verified){add(c.art||ART[c.name]);add(c.art2||ART2[c.name])}(c.cps||[]).slice(0,Math.max(0,c.qty-1)).forEach(x=>{if(x){add(x.art);add(x.art2)}})});return [...S]}
 let IKT=null,IKLAST='';function fxImgKeepSoon(){if(RO)return;clearTimeout(IKT);IKT=setTimeout(()=>{const L=fxKeepUrls(),h=L.length+':'+L.slice(0,50).join('|').length+':'+L.join('').length;if(h===IKLAST)return;const c=navigator.serviceWorker&&navigator.serviceWorker.controller;if(!c)return;IKLAST=h;c.postMessage({type:'imgkeep',urls:L})},1500)}
 function fxImgCacheView(){setTimeout(async()=>{const e=$('#imsz'),k=$('#imkp');if(!e)return;fxImgKeepSoon();const r=await fxSwMsg('imgstat');if(!r){e.textContent='not available in this version of the app';if(k)k.textContent='—';return}e.textContent=fxMB(r.other||r.size||0);if(k)k.textContent=fxMB(r.kept||0)},0);
@@ -1218,13 +1231,13 @@ async function fxCdbToggle(on){if(RO)return;
   if(CDB_RUN)CDB_RUN.stop=true;const db=await fxCdbOpen();try{db&&db.close()}catch(e){}cdbP=null;await new Promise(ok=>{const r=indexedDB.deleteDatabase('ptcg_cardsdb');r.onsuccess=r.onerror=r.onblocked=()=>ok()});fxCdbSetMeta(null);render();toast('Offline card database deleted')}
 async function fxCdbUpdate(){if(!navigator.onLine)return toast('You’re offline');if(!(await fxCdbWifiOk()))return;fxCdbDownload()}
 async function fxCdbDownload(){if(CDB_RUN)return;const run=CDB_RUN={stop:false,done:0,total:0,bytes:0,size:0};const say=t=>{run.msg=t;const e=$('#cdbmsg');if(e)e.textContent=t};render();
-  try{say('Finding the latest card list…');const bd=await scryFetch('/bulk-data');if(!bd)throw new Error('Scryfall didn’t answer');let list=null,raw='';try{raw=await bd.text();list=JSON.parse(raw)}catch(e){}
+  try{say('Finding the latest card list…');const bd=await scryFetch('/bulk-data');if(!bd)throw new Error('TCGdex didn’t answer');let list=null,raw='';try{raw=await bd.text();list=JSON.parse(raw)}catch(e){}
     const items=Array.isArray(list)?list:(list&&(list.data||list.items))||[];let meta=items.find(x=>x&&/oracle/i.test((x.type||'')+' '+(x.name||'')));
     if(meta&&!meta.download_uri&&meta.uri){const one=await scryFetch(meta.uri);if(one&&one.ok){try{meta=await one.json()}catch(e){}}}
     /* if Scryfall doesn't give a direct file link, ask the API for the file itself (?format=file redirects to it) */
     const anyLink=o=>{let u='';JSON.stringify(o||{},(k,v)=>{if(!u&&typeof v==='string'&&/^https:\/\/data\.scryfall\.io\/.+\.json/.test(v))u=v;return v});return u};
     const dl=meta&&(meta.download_uri||meta.download_url||anyLink(meta)||((meta.uri||(meta.id?'https://api.scryfall.com/bulk-data/'+meta.id:(meta.type?'https://api.scryfall.com/bulk-data/'+meta.type:'')))?(meta.uri||'https://api.scryfall.com/bulk-data/'+(meta.id||meta.type))+'?format=file':''));
-    if(!dl)throw new Error(`card list link not found (Scryfall ${bd.status}; ${items.length?'files: '+items.map(x=>x&&(x.type||x.name)).join(', '):'reply: '+raw.slice(0,80).replace(/\s+/g,' ')})`);run.size=meta.size||0;
+    if(!dl)throw new Error(`card list link not found (TCGdex ${bd.status}; ${items.length?'files: '+items.map(x=>x&&(x.type||x.name)).join(', '):'reply: '+raw.slice(0,80).replace(/\s+/g,' ')})`);run.size=meta.size||0;
     const r=await fetch(dl);if(!r.ok||!r.body)throw new Error('download failed ('+r.status+')');
     const db=await fxCdbOpen();if(!db)throw new Error('this device can’t store it');await new Promise(ok=>{const tx=db.transaction('c','readwrite');tx.objectStore('c').clear();tx.oncomplete=tx.onerror=()=>ok()});
     /* Scryfall now serves the file gzip-compressed (.json.gz, application/gzip) without asking the browser to unpack it — unpack it here when it starts with the gzip signature */
@@ -1263,7 +1276,7 @@ async function fxCdbAnswer(u){const m=fxCdbMeta();if(!m||!m.at)return null;const
   if(p==='/cards/autocomplete'){const n=cdbKey(q.searchParams.get('q')||'');if(n.length<2)return null;const L=await range(n,20);return {object:'catalog',data:L.map(x=>x.name)}}
   return null}
 /* Data check: the on-device Scryfall cache (size, clear) */
-function fxCacheView(){setTimeout(async()=>{const e=$('#scsz');if(e)e.textContent=fxMB(await scryCSize())},0);return `<div class="sec"><h4>Scryfall lookups saved on this device</h4><p class="mut" style="margin:4px 0">Card lookups are kept on this device for 7 days so the app doesn’t ask Scryfall for the same thing twice — faster, and they still work when Scryfall can’t be reached. Up to 200 MB; the oldest unused lookups are removed first. This is never part of your backups.</p><div class="kv"><span>Space used</span><b><span id="scsz">…</span> of 200 MB</b></div><div class="row"><button onclick="fxCacheClear()">Clear saved lookups</button></div></div>`}
+function fxCacheView(){setTimeout(async()=>{const e=$('#scsz');if(e)e.textContent=fxMB(await scryCSize())},0);return `<div class="sec"><h4>TCGdex lookups saved on this device</h4><p class="mut" style="margin:4px 0">Card lookups are kept on this device for 7 days so the app doesn’t ask Scryfall for the same thing twice — faster, and they still work when Scryfall can’t be reached. Up to 200 MB; the oldest unused lookups are removed first. This is never part of your backups.</p><div class="kv"><span>Space used</span><b><span id="scsz">…</span> of 200 MB</b></div><div class="row"><button onclick="fxCacheClear()">Clear saved lookups</button></div></div>`}
 const fxMB=n=>n<1048576?`${Math.max(0,Math.round(n/1024))} KB`:`${(n/1048576).toFixed(1)} MB`;
 async function fxCacheClear(){if(!(await ask('Clear the saved Scryfall lookups on this device?\n\nYour collection isn’t touched — the app simply looks cards up again when it needs them.\n\nOK = Clear\nCancel = Keep them')))return;await scryCClear();render();toast('Saved lookups cleared')}
 function fxSrcView(){return `<div class="sec"><h4>Verify artwork from “Pulled from”</h4><p class="mut" style="margin:4px 0">Cards with only one printing ever made get every copy verified (there’s only one possible artwork). For cards with <b>no</b> verified artwork yet whose “Pulled from” is a real set (e.g. “Lorwyn Eclipsed Play Booster 3” or a Commander deck), the app picks that set’s printing and marks the artwork verified ✓. It never changes a card that already has any verified copy. A Commander deck counts as its Commander set even when only the deck’s name was typed (the app finds the one Commander set that has all of its cards), and only the regular printing that comes in the box is used. If it isn’t sure (several possible printings, or a “Pulled from” that isn’t a set) the card is left unverified for you.${(D.srcv4||D.srcv3)?` Last run: <b>${esc(D.srcv4||D.srcv3)}</b>.`:''}</p>
@@ -1319,10 +1332,10 @@ function fxTidyName(src,set,S){let rest=String(src).trim(),num='';const m=rest.m
   return set.n+(prod?' '+fxTitle(prod):'')+(left?' '+left:'')+num}
 async function fxTidyScan(){if(TS.running||SV.running||RO)return;if(!navigator.onLine)return toast('You’re offline — try again when connected');
   TS={running:true,msg:'Loading the list of WotC sets…',rows:null,S:null};render();const S=await fxSets();
-  if(!S){TS={running:false,msg:'Couldn’t load the list of sets from Scryfall — try again later.',rows:null};render();return}
+  if(!S){TS={running:false,msg:'Couldn’t load the list of sets from TCGdex — try again later.',rows:null};render();return}
   const used=new Set(D.cards.flatMap(c=>cardSources(c))),srcs=allSources().filter(s=>!SV_SKIP.test(s)&&!isCustomSrc(s)&&(used.has(s)||D.acq.some(a=>canonSrc(a.source)===s))),memo=new Map(),rows=[],low=new Set(allSources().map(x=>x.toLowerCase()));
   for(let i=0;i<srcs.length;i++){const s=srcs[i];svMsg(`Checking “Pulled from” names: ${i+1} of ${srcs.length}…`);TS.msg=`Checking ${i+1} of ${srcs.length}…`;
-    const set=await fxSetFor(s,S,memo);if(set===undefined){TS={running:false,msg:'Paused — Scryfall stopped answering (or you went offline). Try again in a minute.',rows:null};render();return}
+    const set=await fxSetFor(s,S,memo);if(set===undefined){TS={running:false,msg:'Paused — TCGdex stopped answering (or you went offline). Try again in a minute.',rows:null};render();return}
     if(!set){rows.push({old:s,set:'',neu:'',on:false});continue}const neu=fxTidyName(s,set,S);if(neu===s)continue;
     const merge=neu.toLowerCase()!==s.toLowerCase()&&low.has(neu.toLowerCase());rows.push({old:s,set:set.n,neu,on:!merge,merge})}
   TS={running:false,msg:'',rows,S};render();fxTidyOpen()}
@@ -1615,7 +1628,7 @@ async function fxMissBorrow(i,k){const d=D.decks[i],m=d.miss[k],c=findCard(m.nam
 async function fxMissUseFree(i,k){const d=D.decks[i],m=d.miss[k],c=findCard(m.name),q=Math.min(m.qty,freeCopies(c));if(!(await ask(`Use ${q}× ${c.name} from your collection (not in any deck)?`)))return;m.qty-=q;if(m.qty<=0)fxMissDone(d,k);save();render()}
 async function fxMissGot(i,k){const d=D.decks[i],m=d.miss[k];let q=m.qty;if(m.qty>1){const a=await askText(`How many of the ${m.qty}× ${m.name} arrived?`,String(m.qty));if(a==null)return;q=Math.max(0,Math.min(m.qty,parseInt(a,10)||0));if(!q)return}
   if(!(await ask(`Card received: add ${q}× ${m.name} to your collection and to ${d.name}?\n\nIt’s filed under “Singles Orders”.${q<m.qty?`\n${m.qty-q} stay on order.`:''}`)))return;
-  toast('Looking the card up…');const c=await scry('/cards/named?exact='+encodeURIComponent(front(m.name)));if(!c||c.object!=='card')return toast(navigator.onLine?'Couldn’t find that card on Scryfall — try again later':'You’re offline — try again when connected');
+  toast('Looking the card up…');const c=await scry('/cards/named?exact='+encodeURIComponent(front(m.name)));if(!c||c.object!=='card')return toast(navigator.onLine?'Couldn’t find that card on TCGdex — try again later':'You’re offline — try again when connected');
   const e=d.cards.find(x=>norm(x.name)===norm(m.name));if(e){['type','cmc','colors'].forEach(x=>delete e[x])}
   fxAddCard(c,q,'Normal','Singles Orders','','Ordered for '+d.name+(m.note?' — '+m.note:''));m.qty-=q;if(m.qty<=0)fxMissDone(d,k);IDX=null;saveArt();save();render();
   if(await ask(`${q}× ${c.name} added.\n\nVerify the artwork now? Pick the printing you received so it gets the gold ✓.`)){if(!fxCopiesOpen(c.name))artPicker(c.name)}}
@@ -1710,7 +1723,7 @@ function fxFilterPop(){const L=D.cards,cnt=(k,v)=>L.filter(c=>k==='type'?c.type=
   const chip=(k,v,lab,n)=>`<button class="fc ${V[k]===v?'on':''}" onclick="V.${k}=V.${k}===${esc(JSON.stringify(v))}?'':${esc(JSON.stringify(v))};render();fxFilterPop()">${lab}${n!=null?` <span style="opacity:.7">${n}</span>`:''}</button>`;
   const shown=()=>{const q=(V.q||'').toLowerCase();return L.filter(c=>(!q||c.name.toLowerCase().includes(q)||String(c.text||'').toLowerCase().includes(q))&&(!V.type||(V.type==='__custom'?c.custom:V.type==='__unknown'?c.legMiss&&!c.custom:c.type===V.type))&&(!V.color||String(c.colors).includes(V.color))).length};
   const body=`<div class="fpop"><h3 style="margin:0">Filter &amp; sort</h3>
-  <h4>Card type</h4><div class="chips">${types.map(t=>chip('type',t,esc(t),cnt('type',t))).join('')}${L.some(c=>c.custom)?chip('type','__custom','★ Custom cards',L.filter(c=>c.custom).length):''}${L.some(c=>c.legMiss&&!c.custom)?chip('type','__unknown','? Not found on Scryfall',L.filter(c=>c.legMiss&&!c.custom).length):''}</div>
+  <h4>Card type</h4><div class="chips">${types.map(t=>chip('type',t,esc(t),cnt('type',t))).join('')}${L.some(c=>c.custom)?chip('type','__custom','★ Custom cards',L.filter(c=>c.custom).length):''}${L.some(c=>c.legMiss&&!c.custom)?chip('type','__unknown','? Not found on TCGdex',L.filter(c=>c.legMiss&&!c.custom).length):''}</div>
   <h4>Color</h4><div class="chips">${['White','Blue','Black','Red','Green','Colorless','Land'].map(x=>chip('color',x,esc(x),cnt('color',x))).join('')}</div>
   <h4>Sort by</h4><select style="width:100%" onchange="fxSetSort(this.value);render();fxFilterPop()">${FXSORT.map(([k,l])=>`<option value="${k}" ${fxSortKey()===k?'selected':''}>${esc(l.replace(/^Sort: /,''))}</option>`).join('')}</select>
   <div class="row" style="margin-top:16px"><button onclick="V.type=V.color='';fxSetSort('');render();fxFilterPop()">Clear all</button><button class="pri" onclick="closeM()">Show ${shown()} card${shown()===1?'':'s'}</button></div></div>`;
@@ -1738,7 +1751,7 @@ function fxCI(c){if(!c)return [];if(Array.isArray(c.ci))return c.ci;const out=ne
 const fxIdCols=c=>fxCI(c);
 function fxCardIssues(c,qty,F,cmdC){if(!F||!c)return [];const out=[],st=F.leg&&c.leg?c.leg[F.leg]:undefined,cap=copyCap(c,F);
   if(c.custom&&F.leg)out.push({kind:'custom',title:'Custom card',msg:`${c.name} is marked as a custom card (a proxy, homebrew or playtest card). Custom cards aren’t legal in ${F.k} games or events — fine for casual play with friends who agree.`});
-  else if(c.legMiss&&!c.custom&&!c.leg)out.push({kind:'unknown',title:'Not found on Scryfall',msg:`Scryfall doesn’t recognise “${c.name}”, so its rules can’t be checked.${c.legSug?` Did you mean ${c.legSug}?`:''} It may be misspelled, or it may be a custom card.`});
+  else if(c.legMiss&&!c.custom&&!c.leg)out.push({kind:'unknown',title:'Not found on TCGdex',msg:`TCGdex doesn’t recognise “${c.name}”, so its rules can’t be checked.${c.legSug?` Did you mean ${c.legSug}?`:''} It may be misspelled, or it may be a custom card.`});
   if(F.leg&&c.leg&&st==='b')out.push({kind:'banned',title:`Banned in ${F.k}`,msg:`${c.name} is on the ${F.k} banned list, so a deck that includes it can’t be played in ${F.k} games or events.`});
   else if(F.leg&&c.leg&&!st)out.push({kind:'notlegal',title:`Not legal in ${F.k}`,msg:`${c.name} isn’t part of the ${F.k} card pool${/Standard|Alchemy/.test(F.k)?' — it has rotated out, or was never in a set that is legal there':/Pauper/.test(F.k)?' — it has never been printed at common':F.k==='Pioneer'?' — it was only printed before Return to Ravnica (2012)':F.k==='Modern'?' — it was only printed before Eighth Edition (2003)':F.k==='Premodern'?' — it wasn’t printed between Fourth Edition and Scourge':''}.`});
   if(qty>cap&&cap<999)out.push(st==='r'?{kind:'restricted',title:`Restricted in ${F.k}`,msg:`${c.name} is on the ${F.k} restricted list: a deck may include only 1 copy. This deck has ${qty}.`,cap}:{kind:'copies',title:`Too many copies (${qty})`,msg:`${F.single?F.k+' is a singleton format: only 1 copy of each card, except basic lands.':F.k+' allows up to '+cap+' copies of a card, except basic lands.'} This deck has ${qty}.`,cap});
@@ -1814,19 +1827,19 @@ function fxUnknownBox(c){if(!c||RO||!findCard(c.name))return '';
   if(c.custom)return `<div class="sec"><b style="color:#c39bff">★ Custom card</b><p class="mut" style="margin:4px 0">Kept in your Custom cards group. The app doesn’t look it up on Scryfall, and it’s flagged as not legal in official formats. Add your own photo so it shows like any other card — it’s compressed (about 60 KB) and included in your backups and share files.</p><div class="row" style="margin:6px 0 0"><button onclick="fxCustomEdit('${esc(c.name).replace(/'/g,"\\'")}')">✎ Edit card details</button></div><div class="row" style="margin:6px 0 0"><button class="pri" onclick="fxCustomPhoto('${esc(c.name).replace(/'/g,"\\'")}')">📷 ${CIMG[c.name]?'Retake photo':'Take a photo of this card'}</button>${CIMG[c.name]?`<button onclick="fxCustomPhotoDel('${esc(c.name).replace(/'/g,"\\'")}')">Remove photo</button>`:''}</div><button style="margin-top:8px" onclick="fxUnmarkCustom('${esc(c.name).replace(/'/g,"\\'")}')">It’s a real card — unmark</button></div>`;
   if(!c.legMiss||c.leg)return '';
   const q=esc(c.name).replace(/'/g,"\\'");
-  return `<div class="warn"><b>? Scryfall doesn’t recognise this card</b><p style="margin:4px 0">${c.legSug?`Did you mean <b>${esc(c.legSug)}</b>?`:'It may be misspelled, or it may be a custom card (proxy, homebrew, playtest).'}</p><div class="row" style="margin:0">${c.legSug?`<button class="pri" onclick="fxUseSug('${q}')">Yes — update my card</button>`:''}<button class="${c.legSug?'':'pri'}" onclick="fxMatchUnknown('${esc(c.name).replace(/'/g,"\\'")}')">${c.legSug?'Something else':'Find a match'}</button><button onclick="fxSetCustom('${esc(c.name).replace(/'/g,"\\'")}',true);showCard('${esc(c.name).replace(/'/g,"\\'")}')">Mark as custom card</button></div></div>`}
+  return `<div class="warn"><b>? TCGdex doesn’t recognise this card</b><p style="margin:4px 0">${c.legSug?`Did you mean <b>${esc(c.legSug)}</b>?`:'It may be misspelled, or it may be a custom card (proxy, homebrew, playtest).'}</p><div class="row" style="margin:0">${c.legSug?`<button class="pri" onclick="fxUseSug('${q}')">Yes — update my card</button>`:''}<button class="${c.legSug?'':'pri'}" onclick="fxMatchUnknown('${esc(c.name).replace(/'/g,"\\'")}')">${c.legSug?'Something else':'Find a match'}</button><button onclick="fxSetCustom('${esc(c.name).replace(/'/g,"\\'")}',true);showCard('${esc(c.name).replace(/'/g,"\\'")}')">Mark as custom card</button></div></div>`}
 function fxUnknownList(){const L=D.cards.filter(c=>isReal(c)&&c.legMiss&&!c.leg&&!c.custom),C=D.cards.filter(c=>c.custom);let h='';
-  if(L.length)h+=`<div class="sec"><h4>Not found on Scryfall (${L.length})</h4><p class="mut" style="margin:0 0 6px">Check each one: it may be misspelled, or it may be a custom card.</p>${L.map(c=>`<div class="kv"><span>${cl(c.name)}${c.legSug?`<br><span class="mut" style="font-size:12px">Did you mean ${esc(c.legSug)}? <button style="padding:2px 8px" onclick="fxUseSug('${esc(c.name).replace(/'/g,"\\'")}',()=>render())">Yes</button></span>`:''}</span><b><button style="padding:4px 8px" onclick="fxMatchUnknown('${esc(c.name).replace(/'/g,"\\'")}')">Find a match</button> <button style="padding:4px 8px" onclick="fxSetCustom('${esc(c.name).replace(/'/g,"\\'")}',true)">Custom</button></b></div>`).join('')}</div>`;
+  if(L.length)h+=`<div class="sec"><h4>Not found on TCGdex (${L.length})</h4><p class="mut" style="margin:0 0 6px">Check each one: it may be misspelled, or it may be a custom card.</p>${L.map(c=>`<div class="kv"><span>${cl(c.name)}${c.legSug?`<br><span class="mut" style="font-size:12px">Did you mean ${esc(c.legSug)}? <button style="padding:2px 8px" onclick="fxUseSug('${esc(c.name).replace(/'/g,"\\'")}',()=>render())">Yes</button></span>`:''}</span><b><button style="padding:4px 8px" onclick="fxMatchUnknown('${esc(c.name).replace(/'/g,"\\'")}')">Find a match</button> <button style="padding:4px 8px" onclick="fxSetCustom('${esc(c.name).replace(/'/g,"\\'")}',true)">Custom</button></b></div>`).join('')}</div>`;
   if(C.length)h+=`<div class="sec"><h4>★ Custom cards (${C.length})</h4><p class="mut" style="margin:0">${C.map(c=>cl(c.name)).join(', ')}</p></div>`;return h}
 // Try to match the card: exact name → close spelling (fuzzy) → list of similar names. Matching updates the EXISTING card (never creates a new one).
 async function fxMatchUnknown(name,after){const e=findCard(name);if(!e)return;const done=after||(()=>showCard(e.name)),nm=front(e.name);
-  openM(`<h3>Finding “${esc(e.name)}”…</h3><p class="mut">Checking Scryfall.</p>`);
+  openM(`<h3>Finding “${esc(e.name)}”…</h3><p class="mut">Checking TCGdex.</p>`);
   let c=await scry('/cards/named?exact='+encodeURIComponent(nm));
   if(c&&c.object==='card'){delete e.legMiss;e.leg=legOf(c.legalities);e.legAt=today();fxSetPrice(e,c);if(!ART[e.name]){ART[e.name]=sImg(c);saveArt()}save();if(!verifyEntry(e,c,done)){closeM();toast(`Found it — ${e.name} is now checked`);done()}return}
   if(c===null&&!navigator.onLine){closeM();return toast('You’re offline — try again when connected')}
   c=await scry('/cards/named?fuzzy='+encodeURIComponent(nm));const ac=await scry('/cards/autocomplete?q='+encodeURIComponent(nm.slice(0,Math.max(3,Math.min(nm.length,12)))));
   const opts=[...new Set([...(c&&c.object==='card'?[c.name]:[]),...((ac&&ac.data)||[])])].slice(0,6);window.FXUNK={name:e.name,done,opts};
-  openM(`<h3>Which card is “${esc(e.name)}”?</h3><p class="mut">Scryfall has no card with exactly that name. ${opts.length?'Is it one of these? Choosing one updates your existing card — no duplicate is created.':'No close matches were found.'}</p>
+  openM(`<h3>Which card is “${esc(e.name)}”?</h3><p class="mut">TCGdex has no card with exactly that name. ${opts.length?'Is it one of these? Choosing one updates your existing card — no duplicate is created.':'No close matches were found.'}</p>
   ${opts.map((o,k)=>`<div class="res" onclick="fxPickMatch(${k})"><span>${esc(o)}</span><b>Use this</b></div>`).join('')}
   <div class="f"><label>Or search by another name</label><input id="unkq" value="${esc(nm)}"></div><div class="row"><button onclick="fxSearchUnknown()">Search</button></div>
   <div class="row"><button onclick="closeM()">Cancel</button><button class="pri" onclick="closeM();fxSetCustom(FXUNK.name,true);FXUNK.done()">★ Mark as custom card</button></div>`)}
@@ -1842,7 +1855,7 @@ function fxUseSug(name,after){const c=findCard(name);if(!c||!c.legSug)return fxM
 /* ---------- foil display ---------- */
 const fxHasFoil=c=>{if(fxBasic(c))return false;try{const fm=finMapOf(c);return Object.keys(fm).some(k=>/foil/i.test(k)&&fm[k]>0)}catch(e){return false}};
 function fxFinLabel(p){const f=p.finishes||[],nf=f.includes('nonfoil'),fo=f.includes('foil'),et=f.includes('etched');
-  const t=[nf&&'Normal',fo&&'✦ Foil',et&&'✦ Etched'].filter(Boolean);if(!t.length)return '';const only=t.length===1;
+  const t=[nf&&'Normal',fo&&'✦ Holo',et&&'✦ Reverse Holo'].filter(Boolean);if(!t.length)return '';const only=t.length===1;
   return `<i class="fin ${nf&&only?'n':'f'}">${only&&!nf?t[0]+' only':t.join(' + ')}</i>`}
 
 /* ---------- custom card photos (stored in IndexedDB; ~60 KB JPEG each; included in backups and share files) ---------- */
@@ -1919,7 +1932,7 @@ function fxUpdView(){const c=UPDST.cur;if(!c)fxUpdCur().then(()=>{if(V.sub==='up
   <div class="row"><button class="pri" onclick="fxUpdCheck(true)" ${UPDST.busy?'disabled':''}>${UPDST.busy?'Checking…':'🔄 Check for updates'}</button>${UPD?`<button class="pri" onclick="fxUpdRun()">⬆ Update to 1.${UPD.n}</button>`:''}</div>
   ${UPD?`<p class="mut" style="font-size:12px">Released ${esc(UPD.date)} · ${UPD.size?(UPD.size/1048576).toFixed(1)+' MB':''}. <button style="padding:3px 9px" onclick="fxUpdBackup()">💾 Back up first</button></p>`:''}
   <details class="g"><summary>How updating works</summary><p class="mut">The app downloads the new version from this project’s GitHub page and opens Android’s install screen — Android always asks you to tap Install; no app can update itself silently. The first time, Android also asks you to allow “Install unknown apps” for PokeDeckMaster. Updates are signed with the same key as your current app, so your collection stays where it is.</p></details>`}
-async function fxWebHash(){const h=[];for(const f of ['index.html','features.js','sim.js']){const r=await fetch(f,{cache:'no-store'});if(!r.ok)throw 0;h.push(await r.text())}const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(h.join('\u0000')));return fxB64(d)}
+async function fxWebHash(){const h=[];for(const f of ['index.html','tcgdex.js','features.js','sim.js']){const r=await fetch(f,{cache:'no-store'});if(!r.ok)throw 0;h.push(await r.text())}const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(h.join('\u0000')));return fxB64(d)}
 async function fxWebCheck(){if(isNative()||WEBUPD||!/^https?:/.test(location.protocol))return;try{const h=await fxWebHash();if(WEBH==null){WEBH=h;return}if(h!==WEBH){WEBUPD=true;render()}}catch(e){}}
 function fxUpdStart(){if(isNative()){const last=+(localStorage.getItem(FX_UPDK)||0);if(Date.now()-last>20*3600e3)setTimeout(()=>fxUpdCheck(false),4000);return}
   fxWebCheck();setInterval(fxWebCheck,30*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fxWebCheck()})}
@@ -1934,7 +1947,7 @@ async function aiReset(){if(!(await ask('Start over?\n\nThis clears the deck typ
   Object.assign(G,{fmt:'',legal:'',theme:'',cmd:'',colors:[],rand:false,rc:null,own:true,noDecks:false,from:{},side:true,busy:false,res:null,reply:'',err:''});render();scrollTo(0,0);toast('Deck Generator cleared')}
 
 /* ---------- Add card tab: create a custom card by hand ---------- */
-const fxCustomAddBtn=()=>`<div class="sec" style="margin-top:14px"><h4>Custom card</h4><p class="mut" style="font-size:12px;margin:4px 0 8px">For proxies, homebrew or playtest cards that aren’t on Scryfall. They go in your ★ Custom cards group.</p><div class="row"><button class="pri" onclick="fxCustomNew()">★ Add a custom card</button></div></div>`;
+const fxCustomAddBtn=()=>`<div class="sec" style="margin-top:14px"><h4>Custom card</h4><p class="mut" style="font-size:12px;margin:4px 0 8px">For proxies, homebrew or playtest cards that aren’t on TCGdex. They go in your ★ Custom cards group.</p><div class="row"><button class="pri" onclick="fxCustomNew()">★ Add a custom card</button></div></div>`;
 function fxCustomNew(){const types=['Creature','Legendary Creature','Instant','Sorcery','Artifact','Enchantment','Planeswalker','Legendary Planeswalker','Land','Basic Land','Battle','Kindred'];
   openM(`<h3>★ Add a custom card</h3><p class="mut">Only the name is required. You can add a photo of the card on the next screen.</p><div class="f">
   <label>Card name *</label><input id="cn_n" maxlength="80" autocomplete="off">
@@ -2089,14 +2102,14 @@ function fxQAPick(){if(IMP.kind==='verify')return fxVerPick();const it=IMP.items
   const head=`<div class="row" style="align-items:center;margin:0 0 6px"><b style="flex:1">Card ${i+1} of ${n}</b><span class="mut" style="font-size:12px">${done} ready</span>${i+1<n||x.card?`<button style="flex:0 0 auto;padding:6px 10px;font-size:13px" onclick="fxQASkipArt()">⏭ Skip artwork for the rest</button>`:''}</div><div class="pbar"><i style="width:${Math.round((i+1)/n*100)}%"></i></div>`;
   const nav=`<div style="height:84px"></div><div class="qanav"><button onclick="fxQAPrev()">‹ ${i?'Previous':'Back'}</button><button onclick="fxQASkip()">${x.skip||x.nover?'Don’t skip':'Skip this card'}</button><button class="pri" onclick="fxQANext()" ${!x.card&&!x.skip?'disabled':''}>${i+1<n?'Next ›':'Review all ›'}</button></div>`;
   if(x.skipAsk){const c=x.card,im=c&&(c.image_uris?.normal||c.card_faces?.[0]?.image_uris?.normal||'');
-    return head+`<div class="sec" style="display:flex;gap:12px;align-items:flex-start">${im?`<img src="${esc(im)}" alt="" style="width:110px;border-radius:6px;flex:0 0 auto">`:''}<div><h3 style="margin:0 0 4px">${esc(c?c.name:x.name)}</h3>${c?`<p class="mut" style="margin:0 0 4px;font-size:13px">${esc(c.type_line||'')}</p><p style="margin:0;font-size:13px">${x.qty} ${x.qty===1?'copy':'copies'} · ${esc(x.fin||'Normal')}</p><p class="mut" style="margin:4px 0 0;font-size:12px">Matched printing: ${esc(c.set_name||'')} (${esc(String(c.set||'').toUpperCase())}) #${esc(c.collector_number||'')}</p>`:`<p class="mut" style="margin:0;font-size:13px">Not found on Scryfall yet.</p>`}</div></div>
+    return head+`<div class="sec" style="display:flex;gap:12px;align-items:flex-start">${im?`<img src="${esc(im)}" alt="" style="width:110px;border-radius:6px;flex:0 0 auto">`:''}<div><h3 style="margin:0 0 4px">${esc(c?c.name:x.name)}</h3>${c?`<p class="mut" style="margin:0 0 4px;font-size:13px">${esc(c.type_line||'')}</p><p style="margin:0;font-size:13px">${x.qty} ${x.qty===1?'copy':'copies'} · ${esc(x.fin||'Normal')}</p><p class="mut" style="margin:4px 0 0;font-size:12px">Matched printing: ${esc(c.set_name||'')} (${esc(String(c.set||'').toUpperCase())}) #${esc(c.collector_number||'')}</p>`:`<p class="mut" style="margin:0;font-size:13px">Not found on TCGdex yet.</p>`}</div></div>
     <h3>What would you like to skip?</h3>
     <button style="width:100%;text-align:left;margin:0 0 8px;padding:12px" ${c?'':'disabled'} onclick="fxQASkipDo('art')"><b>⏭ Skip adding artwork</b><br><span class="mut" style="font-size:13px;font-weight:400">${c?`Add ${x.qty===1?'this card':'these '+x.qty+' copies'} without choosing the artwork. ${x.qty===1?'It gets':'They get'} no ✓ and can be verified later (Data check / Import history).`:'Not possible — the card has to be found first.'}</span></button>
     <button style="width:100%;text-align:left;margin:0 0 8px;padding:12px" onclick="fxQASkipDo('card')"><b>✕ Skip adding to collection</b><br><span class="mut" style="font-size:13px;font-weight:400">Don’t add ${x.qty===1?'this card':'any of these '+x.qty+' copies'} at all.</span></button>
     <div style="height:84px"></div><div class="qanav"><button onclick="IMP.items[IMP.pi].skipAsk=false;render()">‹ Back to the artwork</button></div>`}
   if(x.skip)return head+`<h3>${esc(x.name)}</h3><p class="mut">Skipped — it won’t be added.</p>`+nav;
   if(x.reading)return head+`<h3>Reading the card…</h3><p class="mut" id="qamsg">${esc(x.reading)}</p>`;
-  if(!x.card)return head+`<h3>Couldn’t find “${esc(x.name)}”</h3>${x.sugs&&x.sugs.length?`<p style="margin:6px 0 4px">Did you mean one of these?</p><div class="sug">${x.sugs.map(n=>`<div onclick="fxQAUse(${JSON.stringify(n).replace(/"/g,'&quot;')})">${esc(n)}</div>`).join('')}</div><p class="mut">Or type the name again (suggestions come from Scryfall), or scan the card.</p>`:'<p class="mut">Type the name again (suggestions come from Scryfall), or scan the card.</p>'}
+  if(!x.card)return head+`<h3>Couldn’t find “${esc(x.name)}”</h3>${x.sugs&&x.sugs.length?`<p style="margin:6px 0 4px">Did you mean one of these?</p><div class="sug">${x.sugs.map(n=>`<div onclick="fxQAUse(${JSON.stringify(n).replace(/"/g,'&quot;')})">${esc(n)}</div>`).join('')}</div><p class="mut">Or type the name again (suggestions come from TCGdex), or scan the card.</p>`:'<p class="mut">Type the name again (suggestions come from TCGdex), or scan the card.</p>'}
     <input id="qas" type="search" value="${esc(x.q!=null?x.q:x.name)}" placeholder="Start typing a card name" style="width:100%" autocomplete="off" oninput="fxQASearch(this.value)"><div class="sug" id="qasug"></div>
     <div class="row" style="margin-top:10px"><button onclick="fxQAScan()">📷 Scan this card</button></div>`+nav;
   const c=x.card,fins=(c.finishes||['nonfoil']).map(f=>finMap[f]||f);if(!fins.includes(x.fin))x.fin=fins[0];if(!x.prints&&!x.loading)fxQALoad(i);
