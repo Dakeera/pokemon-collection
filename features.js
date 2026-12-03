@@ -5,27 +5,16 @@ let RO=null,MINE=null,DRAFT=null,CAM=null,OC=null,CIMG={};
 /* Deck formats you build a deck for (constructed). Draft, Sealed, Cube, Jumpstart and Two-Headed Giant are left out:
    their decks come from opening packs or another format's rules, so they can't be generated from a collection. */
 const DFMT=[
- {k:'Casual',g:'House rules',n:60,max:4,leg:'',note:'Your own format: put 60 cards together and go nuts!'},
- {k:'Standard',g:'Official formats',n:60,max:4,leg:'standard'},{k:'Pioneer',g:'Official formats',n:60,max:4,leg:'pioneer'},{k:'Modern',g:'Official formats',n:60,max:4,leg:'modern'},
- {k:'Legacy',g:'Official formats',n:60,max:4,leg:'legacy'},{k:'Vintage',g:'Official formats',n:60,max:4,leg:'vintage',prompt:'Cards on the Vintage restricted list may appear only once.'},
- {k:'Pauper',g:'Official formats',n:60,max:4,leg:'pauper',prompt:'Only cards that have been printed at common rarity are legal.'},
- {k:'Commander',g:'Official formats',n:100,single:1,leg:'commander',cmd:'cr',life:40,cmdLabel:'Commander',cmdRule:'a legendary creature, or a card that says it can be your commander',prompt:'The commander counts toward the 100. Every card must fit inside the commander’s color identity.'},
- {k:'Brawl',g:'Official formats',n:100,single:1,leg:'brawl',cmd:'crpw',life:25,cmdLabel:'Commander',cmdRule:'a legendary creature or a planeswalker',prompt:'The commander counts toward the 100 and sets the color identity.'},
- {k:'Standard Brawl',g:'Official formats',n:60,single:1,leg:'standardbrawl',cmd:'crpw',life:25,cmdLabel:'Commander',cmdRule:'a legendary creature or a planeswalker',prompt:'Only Standard-legal cards. The commander counts toward the 60 and sets the color identity.'},
- {k:'Historic',g:'Official MTG Arena formats',n:60,max:4,leg:'historic'},{k:'Timeless',g:'Official MTG Arena formats',n:60,max:4,leg:'timeless',prompt:'Cards on the Timeless restricted list may appear only once.'},
- {k:'Alchemy',g:'Official MTG Arena formats',n:60,max:4,leg:'alchemy',note:'Wizards is retiring Alchemy from MTG Arena on February 2, 2027.'},
- {k:'Oathbreaker',g:'Community formats',n:60,single:1,leg:'oathbreaker',cmd:'pw',life:20,cmdLabel:'Oathbreaker',cmdRule:'a planeswalker',prompt:'The 60 cards are: 1 planeswalker (the Oathbreaker), 1 signature spell (an instant or sorcery inside the Oathbreaker’s color identity) and 58 other cards. Every card must fit the Oathbreaker’s color identity.'},
- {k:'Pauper Commander',g:'Community formats',n:100,single:1,leg:'paupercommander',cmd:'unc',life:30,cmdLabel:'Commander',cmdRule:'a creature that has been printed at uncommon',prompt:'The other 99 cards must have been printed at common. The commander sets the color identity.'},
- {k:'Duel Commander',g:'Community formats',n:100,single:1,leg:'duel',cmd:'cr',life:20,cmdLabel:'Commander',cmdRule:'a legendary creature',prompt:'1 v 1 Commander with its own banned list. The commander counts toward the 100 and sets the color identity.'},
- {k:'Premodern',g:'Community formats',n:60,max:4,leg:'premodern',prompt:'Only cards from Fourth Edition through Scourge are legal.'}];
-const dfmt=k=>DFMT.find(x=>x.k===k)||null,fmtSize=k=>(dfmt(k)||{}).n||0,isCmdFmt=k=>!!(dfmt(k)||{}).cmd;
+ {k:'Casual',g:'House rules',n:60,max:4,leg:'',note:'Your own rules: 60 cards, play with friends however you like.'},
+ {k:'Standard',g:'Official formats',n:60,max:4,leg:'standard',prompt:'Only cards with a current regulation mark (H, I, J and newer from April 10, 2026) are legal.'},
+ {k:'Expanded',g:'Official formats',n:60,max:4,leg:'expanded',prompt:'Cards from Black & White onward are legal, except the Expanded banned list.'}];
+const dfmt=k=>DFMT.find(x=>x.k===k)||null,fmtSize=k=>(dfmt(k)||{}).n||0,isCmdFmt=k=>false;
 const sleeveLabel=(name,f)=>`${name} (${f||'Casual'} - ${fmtSize(f)||60} Cards)`;
-function fmtRuleText(F){return F.single?`Exactly ${F.n} cards${F.cmd?', including your '+F.cmdLabel.toLowerCase()+' ('+F.cmdRule+')':''}. Only 1 copy of each card, except basic lands.`:`${F.k==='Casual'?'60':'At least '+F.n} cards (this app builds exactly ${F.n}). Up to ${F.max} copies of any card, except basic lands.`}
+function fmtRuleText(F){return `Exactly ${F.n} cards. Up to ${F.max} copies of any card with the same name, except basic Energy. At least 1 Basic Pokémon. Only 1 ACE SPEC card and 1 Radiant Pokémon per deck.`}
 function fmtOptions(sel,req){const gs=[...new Set(DFMT.map(f=>f.g))];return (req?`<option value="" ${sel?'':'selected'} disabled>Choose your deck type…</option>`:'')+gs.map(g=>`<optgroup label="${g}">${DFMT.filter(f=>f.g===g).map(f=>`<option value="${f.k}" ${f.k===sel?'selected':''}>${f.k} · ${f.n} cards</option>`).join('')}</optgroup>`).join('')}
-const copyCap=(c,F)=>c.type==='Basic Land'||/a deck can have any number of cards named/i.test(c.text||'')?999:F.single||(F.k==='Vintage'||F.k==='Timeless')&&c.leg&&c.leg[F.leg]==='r'?1:F.max||4;
-function cmdOK(c,F){const t=(c.type||'')+' '+(c.subtype||'');
-  if(F.cmd==='pw')return /planeswalker/i.test(t);if(F.cmd==='unc')return /creature/i.test(t);
-  if(/can be your commander/i.test(c.text||''))return true;return /legendary/i.test(t)&&(/creature/i.test(t)||(F.cmd==='crpw'&&/planeswalker/i.test(t)))}
+/* Pokémon rule: up to 4 cards with the same name; basic Energy is unlimited. ACE SPEC and Radiant are “1 per deck” across all names (see deckIssues). */
+const copyCap=(c,F)=>fxBasic(c)?999:F.max||4;
+function cmdOK(){return false}
 function aiFmt(v){const F=dfmt(v);G.fmt=v;G.legal=F?F.leg:'';G.res=null;if(F&&!F.cmd)G.cmd='';render();if(G.legal)ensureLegal().then(()=>render())}
 function aiNeedFmt(){if(dfmt(G.fmt))return true;toast('Choose your deck type first');const s=document.getElementById('gfmt');if(s){s.scrollIntoView({block:'center'});s.focus()}return false}
 
@@ -33,9 +22,7 @@ function aiNeedFmt(){if(dfmt(G.fmt))return true;toast('Choose your deck type fir
 const fxSlug=n=>{n=String(n||'').trim().replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'');return n?n+'-':''};
 const fxDate=ms=>{try{return new Date(ms).toLocaleDateString([],{year:'numeric',month:'short',day:'numeric'})}catch(e){return ''}};
 const fxPl=(n,w,p)=>`${n} ${n===1?w:(p||w+"s")}`;
-function fxMigrate(){if(!D)return;D.game=FX_GAME;D.matchups=D.matchups||[];D.sims=D.sims||[];D.swaps=D.swaps||[];D.sleeves=D.sleeves||[];
-  // Matchup log: only matchups that have actually been run are listed (drops old "Template / Pending" rows).
-  D.matchups.forEach(s=>{if(/MASTER MATCHUP/i.test(s.title||'')&&s.rows)s.rows=s.rows.filter((r,i)=>i===0||!(/template|pending/i.test(String(r[r.length-1]))||String(r[5]).trim()==='-'))})}
+function fxMigrate(){if(!D)return;D.game=FX_GAME;delete D.matchups;delete D.sims;D.swaps=D.swaps||[];D.sleeves=D.sleeves||[]}
 function fxBack(){if(CAM){CAM.close();return true}if(V.view==='decks'&&V.opt!=null&&!$('#modal').classList.contains('open')&&!$('#qafull')){if(OPT.step==='confirm'){OPT.step='';render()}else fxOptClose();return true}const qf=$('#qafull');if(qf){qf.remove();return true}if(IMP.stage==='pick'&&(IMP.qa?V.view==='add':V.view==='more'&&V.sub==='import')&&!$('#modal').classList.contains('open')){if(IMP.kind==='verify'&&IMP.pi===0){fxVerStop();return true}fxQAPrev();return true}if(IMP.stage==='preview'&&!$('#modal').classList.contains('open')&&(IMP.qa?V.view==='add':V.view==='more'&&V.sub==='import')){fxImpCancel();return true}return false}
 async function fxDownload(text,name,type){const blob=new Blob([text],{type:type||'text/plain'});
   if(isNative()){try{const r=await nativeSave(blob,name,false);return toast(r.where?'Saved to '+r.where:'File shared')}catch(e){return toast('Could not save the file: '+String(e&&e.message||e).slice(0,80))}}
@@ -48,14 +35,15 @@ async function fxReadBackup(f){const buf=new Uint8Array(await f.arrayBuffer());l
   if(String.fromCharCode(...buf.slice(0,15))==='SQLite format 3'){const SQL=await loadSQL(),db=new SQL.Database(buf),r=db.exec("SELECT value FROM app_state WHERE key='backup_json'");db.close();j=JSON.parse(r[0].values[0][0])}
   else j=JSON.parse(new TextDecoder().decode(buf));
   if(!j||!Array.isArray(j.cards)||!Array.isArray(j.decks))throw new Error('not a backup');return j}
-// "Lorwyn Eclipsed Play Booster 3" -> "Lorwyn Eclipsed"; "Singles Orders" -> "Singles". Used for pull lists, where cards are stored by set.
+// "Surging Sparks Booster Bundle 3" -> "Surging Sparks"; "Singles Orders" -> "Singles". Used for pull lists, where cards are stored by set.
 function fxSetLabel(src){const x=canonSrc(src);if(x==='Singles Orders')return 'Singles';
-  const m=x.match(/^(.*?)\s+(?:Bundle(?:\s+Box)?|(?:(?:Play|Draft|Set|Collector|Family|Jumpstart|Theme)\s+)?Boosters?(?:\s+(?:Pack|Box))?|Prerelease(?:\s+(?:Kit|Pack))?|Commander\s+Deck|Starter\s+(?:Kit|Deck)|Fat\s+Pack|Gift\s+(?:Box|Bundle))\b/i);
+  const m=x.match(FXPRODRE);
   if(m&&m[1].trim().length>2)return m[1].trim();
   return x.replace(/\s+\d+(\s*\(.*\))?$/,'').trim()||x}
-/* Where a copy physically lives: each WotC set is its own place; every other “Pulled from” (Bulk Box 1, Singles Orders, Trade, Gift, any custom source added later) shares ONE storage. Uses the Scryfall set list when loaded, else the product words in the name. */
+/* Where a copy physically lives: each card set is its own place; every other “Pulled from” (Bulk Box 1, Singles Orders, Trade, Gift, any custom source added later) shares ONE storage. Uses the Scryfall set list when loaded, else the product words in the name. */
 const FX_OTHER='Bulk & singles';
-const FXPRODRE=/^(.*?)\s+(?:Bundle(?:\s+Box)?|(?:(?:Play|Draft|Set|Collector|Family|Jumpstart|Theme)\s+)?Boosters?(?:\s+(?:Pack|Box))?|Prerelease(?:\s+(?:Kit|Pack))?|Commander\s+Deck|Starter\s+(?:Kit|Deck)|Fat\s+Pack|Gift\s+(?:Box|Bundle))\b/i;
+/* Pokémon sealed products, so “Surging Sparks Elite Trainer Box 2” is filed under the set Surging Sparks */
+const FXPROD=String.raw`(?:(?:Pok[eé]mon\s+Center\s+)?Elite\s+Trainer\s+Box|ETB|Booster\s+(?:Bundle|Box|Pack|Display)|Sleeved\s+Boosters?|Boosters?|Build\s*(?:&|and)\s*Battle(?:\s+(?:Box|Stadium))?|Prerelease(?:\s+(?:Kit|Pack))?|(?:Mini\s+)?Tins?|(?:Ultra[-\s]Premium|Premium|Special|Poster|Binder|Pin|Figure)\s+Collection|Collection\s+Box|UPC|(?:\d-Pack\s+)?Blister|Checklane|(?:League\s+)?Battle\s+Deck|Theme\s+Deck|Starter\s+(?:Deck|Set)|Trainer'?s\s+Toolkit|Surprise\s+Box|Gift\s+(?:Box|Bundle))`,FXPRODRE=new RegExp('^(.*?)\\s+'+FXPROD+'\\b','i');
 function fxStoreLabel(src){const x=canonSrc(src||'');if(!x||SV_SKIP.test(x)||isCustomSrc(x))return FX_OTHER;
   if(typeof FXSETS!=='undefined'&&FXSETS){const s=fxSetIn(x,FXSETS);if(s)return s.n}
   /* a WotC product without a recognisable set name (e.g. a precon typed by its deck name) is still its own place */
@@ -92,7 +80,7 @@ function fxAllocDiff(d,before,inG,outG,gen){const after=d.srcs||{},keys=new Set(
     new Set([...Object.keys(b),...Object.keys(a)]).forEach(s=>{const dq=(a[s]||0)-(b[s]||0);if(!dq)return;const G=dq>0?inG:outG;if(G){if(gen)fxGenPut(G,findCard(k),s,Math.abs(dq),nm);else fxGrpPut(G,fxStoreLabel(s),Math.abs(dq),nm,FXPULL(s))}})})}
 const FXPULL=s=>[`pulled from ${s}`];
 /* Deck Generator / deck page breakdown (owner request): every “Pulled from” is its own group — Bulk Box 1, Singles Orders, Trade, a Lorwyn Eclipsed pack… each its own group, never merged by storage or by WotC set (owner rule); basic lands are one “Basic lands” group (which source they come from is chosen automatically in the background) */
-const FXBASICS='Basic lands';
+const FXBASICS='Basic Energy';
 /* owner rule (update): packs/boxes of the same WotC set are ONE group under the set's name (Lorwyn Eclipsed pack 1 + 2 together); every other “Pulled from” stays its own group (Bulk Box 1 and Bulk Box 2 apart, Singles Orders, Trade…) */
 const fxSrcGrp=s=>{const st=fxStoreLabel(s);return st&&st!==FX_OTHER?st:s};
 const fxGenKey=s=>[fxSrcGrp(s),[]];
@@ -106,7 +94,7 @@ function fxDeckSrcBox(i){const d=D.decks[i];if(!d||!d.cards.length)return '';con
     (d.miss||[]).filter(m=>norm(m.name)===k).forEach(m=>{fxGrpPut(G,m.st==='ordered'?'📦 Ordered (not here yet)':'🛒 Missing (not owned)',m.qty,e.name);used+=m.qty});
     const rest=e.qty-used;if(rest>0){if(c&&(fxBasic(c)||!RO&&cardSources(c).length))fxGenPut(G,c,cardSources(c)[0]||'Unknown',rest,e.name);else fxGrpPut(G,'Not assigned yet',rest,e.name)}});
   const n=Object.keys(G).length;
-  return `<details class="sec" ${V.dsrcOpen===false?'':'open'} ontoggle="V.dsrcOpen=this.open"><summary><b>📦 Where the cards come from</b> <span class="mut" style="font-size:13px">· ${fxPl(n,'place')}</span></summary><p class="mut" style="margin:6px 0;font-size:13px">Each “Pulled from” separately · basic lands together (their box is picked automatically)${RO?'':' · change a card’s source on its card page'}.</p>${fxGrpHtml(G)}</details>`}
+  return `<details class="sec" ${V.dsrcOpen===false?'':'open'} ontoggle="V.dsrcOpen=this.open"><summary><b>📦 Where the cards come from</b> <span class="mut" style="font-size:13px">· ${fxPl(n,'place')}</span></summary><p class="mut" style="margin:6px 0;font-size:13px">Each “Pulled from” separately · basic Energy together (their box is picked automatically)${RO?'':' · change a card’s source on its card page'}.</p>${fxGrpHtml(G)}</details>`}
 /* card page: copies per “Pulled from”, and which deck uses them */
 function fxSrcUse(c){const k=norm(c.name),own=fxSrcOwned(c),rows={};for(const s in own)rows[s]={own:own[s],decks:[]};
   D.decks.forEach(d=>{const a=d.srcs&&d.srcs[k];if(a)for(const s in a){rows[s]=rows[s]||{own:0,decks:[]};rows[s].decks.push([d.name,a[s]])}});return rows}
@@ -159,8 +147,9 @@ addEventListener('scroll',()=>{try{if(V.view!=='collection')return;const m=docum
 
 /* ---------- deck editing: stage changes, then Save or Discard ---------- */
 /* ---------- Side deck (owner request): every non-singleton (60-card) deck type, incl. Casual, may have up to 15 side cards. A deck entry's `side` is how many of its `qty` copies are on the side: they are pulled from sources like any copy (so usage/allocation/pull lists include them) but get no sleeves and don't count toward the deck size, curve, sleeves or game modes; the copy limit counts main + side together. ---------- */
-const FXSIDEMAX=15;
-const fxSideOK=d=>{const F=d&&dfmt(d.format);return !!F&&!F.single};
+/* Pokémon decks have no side deck: these stay only so old data with side cards can be cleaned up */
+const FXSIDEMAX=0;
+const fxSideOK=d=>false;
 const fxMainQ=e=>Math.max(0,(e.qty||0)-(e.side||0)),fxMainN=L=>sum(L,fxMainQ),fxSideN=L=>sum(L,e=>e.side||0);
 function fxDraft(i){if(!DRAFT||DRAFT.deck!==i){const m={};D.decks[i].cards.forEach(e=>{const k=norm(e.name);m[k]=m[k]||{name:e.name,base:0,qty:0,side:0,sbase:0};m[k].base+=e.qty;m[k].qty+=e.qty;m[k].side+=e.side||0;m[k].sbase+=e.side||0});DRAFT={deck:i,m};if(!RO)V.dedit=i}return DRAFT}
 const fxDraftDirty=()=>!!DRAFT&&Object.values(DRAFT.m).some(x=>x.qty!==x.base||(x.side||0)!==(x.sbase||0));
@@ -202,7 +191,7 @@ async function fxDraftSave(opt){opt=opt||{};
   // 2) additions: free copies come from the collection (by set); the rest are borrowed from other decks
   adds.forEach(x=>{const n=x.qty-x.base,c=findCard(x.name);
     if(!c)put(inG,'Not in your collection',n,x.name);
-    else if(c.type==='Basic Land'){}
+    else if(fxBasic(c)){}
     else{const pl=planCard(c,n,others);
       pl.from.forEach(f=>{makeLoan(c.name,f.q,f.deck,d.name);put(inG,'From deck: '+f.deck,f.q,c.name)});
       if(pl.short>0)put(inG,'Not enough copies — you own fewer than the deck lists',pl.short,c.name)}
@@ -227,7 +216,7 @@ function fxEditRow(x,side,sok){const c=findCard(x.name)||{},q=side?(x.side||0):x
   ${ch?`<button class="edu" onclick="fxEditUndo(${esc(JSON.stringify(x.name))})" title="Undo the changes to this card">↺${gone?' Undo':''}</button>`:''}</div>`}
 function fxEditUndo(name){if(!DRAFT)return;const x=DRAFT.m[norm(name)];if(!x)return;x.qty=x.base;x.side=x.sbase||0;if(!x.base)delete DRAFT.m[norm(name)];render()}
 function fxEditView(i){const d=D.decks[i],dr=fxDraft(i),sok=fxSideOK(d),L=fxDeckCards(i),t=target(d),n=fxMainN(L),sn=fxSideN(L),q=(V.edq||'').trim().toLowerCase();
-  const all=Object.values(dr.m).filter(x=>!q||x.name.toLowerCase().includes(q)),land=x=>/Land/.test((findCard(x.name)||{}).type||'')?1:0,srt=(a,b)=>land(a)-land(b)||a.name.localeCompare(b.name);
+  const all=Object.values(dr.m).filter(x=>!q||x.name.toLowerCase().includes(q)),land=x=>fxBasic(findCard(x.name))?1:0,srt=(a,b)=>land(a)-land(b)||a.name.localeCompare(b.name);
   const main=all.filter(x=>x.qty-(x.side||0)>0||x.base-(x.sbase||0)>0).sort(srt),side=all.filter(x=>(x.side||0)>0||(x.sbase||0)>0).sort(srt);
   return `<div class="edhead"><b>✎ Editing</b><span class="${t&&n>t?'over':''}">Deck ${n}${t?'/'+t:''}</span>${sok||sn?`<span class="${sn>FXSIDEMAX||(!sok&&sn)?'over':''}">Side ${sn}/${sok?FXSIDEMAX:0}</span>`:''}</div>
   <p class="mut" style="margin:4px 0 8px;font-size:13px">Change as much as you like — nothing is saved until you tap <b>Done · review</b>. ${sok?'“→ Side” / “← Deck” move a copy without pulling anything. ':''}Tap a name to see the card.</p>
@@ -260,7 +249,7 @@ function fxInvDraw(){if(!FXINV)return;const {i,before,inG0,outG0,lines}=FXINV,d=
   const txt=(t,G)=>tot(G)?`${t}\n`+Object.keys(G).map(k=>`  ${k}\n`+G[k].map(x=>`    ${x.q}x ${x.name}${x.alt&&x.alt.length&&/^pulled from /.test(x.alt[0])?` (${x.alt.join(', ')})`:''}`).join('\n')).join('\n')+'\n':'';
   window.FXPULL=`${d.name} — inventory\n\n`+txt('TAKE OUT',inG)+'\n'+txt('PUT BACK',outG)+(toS.length?'\nUNSLEEVE (deck → side)\n'+toS.map(x=>`    ${x.n}x ${x.name}`).join('\n')+'\n':'')+(toD.length?'\nSLEEVE (side → deck)\n'+toD.map(x=>`    ${x.n}x ${x.name}`).join('\n')+'\n':'');
   const a=(d.srcs||{});
-  openM(`<div class="pull"><h3>✓ ${esc(d.name)} updated</h3><p class="mut">Where the cards come from and go back to — each bulk box and singles separately, each WotC set as one group, basic lands together.</p>
+  openM(`<div class="pull"><h3>✓ ${esc(d.name)} updated</h3><p class="mut">Where the cards come from and go back to — each bulk box and singles separately, each card set as one group, basic Energy together.</p>
   <h4>Take out (${tot(inG)})</h4>${tot(inG)?fxGrpHtml(inG):'<p class="mut">Nothing to take out.</p>'}
   <h4>Put back (${tot(outG)})</h4>${tot(outG)?fxGrpHtml(outG):'<p class="mut">Nothing to put back.</p>'}
   ${toS.length?`<h4>Unsleeve — moved to the side deck (${toS.reduce((t,x)=>t+x.n,0)})</h4><p class="mut" style="margin:0 0 4px;font-size:13px">These stay with the deck, just without sleeves.</p>${toS.map(x=>`<div class="rvl"><span>${x.n}× ${esc(x.name)}</span></div>`).join('')}`:''}
@@ -280,7 +269,7 @@ function fxPullSplash(deck,inG,outG){
   const grp=G=>ord(G).map(k=>`<div class="grp"><b>${esc(k)} <span class="mut">· ${sum(G[k],x=>x.q)}</span></b>${G[k].sort((a,b)=>a.name.localeCompare(b.name)).map(x=>`<div>${x.q}× ${esc(x.name)}${x.alt.length?` <span class="mut">(${/^pulled from /.test(x.alt[0])?esc(x.alt.join(', ')):'or '+esc(x.alt.join(' / '))})</span>`:''}</div>`).join('')}</div>`).join('');
   const txt=(t,G)=>tot(G)?`${t}\n`+ord(G).map(k=>`  ${k}\n`+G[k].map(x=>`    ${x.q}x ${x.name}${x.alt.length&&/^pulled from /.test(x.alt[0])?` (${x.alt.join(', ')})`:''}`).join('\n')).join('\n')+'\n':'';
   window.FXPULL=`${deck} — pull list\n\n`+txt('CARDS ADDED',inG)+'\n'+txt('CARDS REMOVED',outG);
-  openM(`<div class="pull"><h3>✓ ${esc(deck)} updated</h3><p class="mut">Your pull list — each bulk box and singles separately, each WotC set as one group, basic lands together.</p>
+  openM(`<div class="pull"><h3>✓ ${esc(deck)} updated</h3><p class="mut">Your pull list — each bulk box and singles separately, each card set as one group, basic Energy together.</p>
   <h4>Cards added (${tot(inG)}) — pull these from:</h4>${fxGrpHtml(inG)}
   <h4>Cards removed (${tot(outG)}) — put these back in:</h4>${fxGrpHtml(outG)}
   <div class="row"><button onclick="navigator.clipboard.writeText(window.FXPULL).then(()=>toast('Pull list copied'),()=>toast('Could not copy'))">📋 Copy list</button><button class="pri" onclick="closeM()">Done</button></div></div>`)}
@@ -330,11 +319,11 @@ async function ocImport(f){return fxOpenFile(f,'view')}
 async function ocDelete(id){const r=(OC||[]).find(x=>x.id===id);if(!r)return;if(!(await ask(`Delete the saved collection “${r.name}”?\n\nThis only removes it from this list. Your own collection is not affected.`)))return ocDraw();
   await fxTx('readwrite',st=>st.delete(id));if(!(OC||[]).some(x=>x.id!==id&&x.uid===r.uid))fxFriendIndex(r,true);toast('Removed');ocDraw()}
 async function roOpen(id){await ocLoad();const r=OC.find(x=>x.id===id);if(!r)return;if(!(await fxCanLeave()))return;
-  const j=JSON.parse(JSON.stringify(r.data));['acq','edits','flags','swaps','matchups','loans','sleeves','sims'].forEach(k=>{j[k]=j[k]||[]});j.kept=j.kept||{};
+  const j=JSON.parse(JSON.stringify(r.data));['acq','edits','flags','swaps','loans','sleeves'].forEach(k=>{j[k]=j[k]||[]});j.kept=j.kept||{};
   j.cards.forEach(c=>{c.text=c.text||'';c.colors=c.colors||'';c.type=c.type||'';c.qty=+c.qty||0});j.decks.forEach(d=>{d.cards=d.cards||[];d.tokens=d.tokens||[]});
   MINE={D,ART,ART2,CIMG};CIMG=j.customImgs||{};delete j.customImgs;D=j;ART=Object.assign({},ART);ART2=Object.assign({},ART2);RO={id:r.id,name:r.name,given:r.given||(r.data&&r.data.owner)||'',updated:r.updated,uid:r.uid,status:r.status};IDX=null;DRAFT=null;HIST.length=0;
-  V.view='collection';V.deck=null;V.q=V.type=V.color='';V.lim=0;closeM();render();scrollTo(0,0);fetchArt()}
-function roExit(){if(!RO)return;D=MINE.D;ART=MINE.ART;ART2=MINE.ART2;CIMG=MINE.CIMG;RO=null;MINE=null;IDX=null;HIST.length=0;V.view='more';V.sub='others';V.deck=null;V.q=V.type=V.color='';V.lim=0;closeM();persist();render();scrollTo(0,0)}
+  V.view='collection';V.deck=null;V.q=V.type='';FXFK.forEach(k=>V[k]='');V.lim=0;closeM();render();scrollTo(0,0);fetchArt()}
+function roExit(){if(!RO)return;D=MINE.D;ART=MINE.ART;ART2=MINE.ART2;CIMG=MINE.CIMG;RO=null;MINE=null;IDX=null;HIST.length=0;V.view='more';V.sub='others';V.deck=null;V.q=V.type='';FXFK.forEach(k=>V[k]='');V.lim=0;closeM();persist();render();scrollTo(0,0)}
 const roBar=()=>`<div class="robar"><button onclick="roExit()">← Back to my collection</button><b title="Tap to rename" onclick="roRename()">${RO.status==='signed'?'✓ ':''}${esc(RO.name)}</b><span>Updated<br>${esc(fxDate(RO.updated))}</span></div>`;
 async function roRename(){const n=await askText('Name for this collection (so you know whose it is):',RO.name);if(n==null)return;const name=n.trim();if(!name)return;
   await ocLoad();const r=OC.find(x=>x.id===RO.id);if(r){r.name=name;await fxTx('readwrite',st=>st.put(r));fxFriendIndex(r)}RO.name=name;render();toast('Renamed')}
@@ -342,40 +331,23 @@ async function roRename(){const n=await askText('Name for this collection (so yo
 /* ---------- formats guide ---------- */
 const FXFMT=[
  {k:'casual',n:'Casual (house rules)',casual:true},
- {k:'commander',n:'Commander (EDH)',players:'3–5 players, free-for-all (also played 1 v 1)',deck:'Exactly 100 cards, including your commander',copies:'1 of each card (singleton), except basic lands',life:'40',pool:'Almost every card ever printed, minus the Commander banned list',
-  how:['Pick a legendary creature as your commander. It starts in the “command zone”, not in your deck, and you can cast it from there.','Every card in the deck must fit your commander’s color identity — the colors of every mana symbol on the commander, including in its rules text.','If your commander dies or is exiled you may send it back to the command zone. Each time you recast it from there it costs {2} more (“commander tax”).','A player who takes 21 combat damage from the same commander loses, whatever their life total.'],
-  tip:'The most popular casual format. Games are long and social; decks are built around the commander’s theme.'},
- {k:'standard',n:'Standard',players:'2 players',deck:'60 or more (plus an optional sideboard of up to 15)',copies:'Up to 4 of each card, except basic lands',life:'20',pool:'Only the most recent sets — roughly the last three years. Once a year the oldest sets “rotate” out.',
-  how:['The default tournament format, and the one new sets are designed around.','Because it rotates, decks change every year and stay cheaper to keep up with than older formats.','Matches are usually best of three with sideboarding between games.'],tip:'Good if you mostly buy new packs.'},
- {k:'pioneer',n:'Pioneer',players:'2 players',deck:'60 or more (sideboard up to 15)',copies:'Up to 4, except basic lands',life:'20',pool:'Every Standard set from Return to Ravnica (October 2012) onward. It never rotates.',
-  how:['A “non-rotating” format: your cards stay legal unless they get banned.','Power level sits between Standard and Modern.'],tip:'A home for Standard cards after they rotate.'},
- {k:'modern',n:'Modern',players:'2 players',deck:'60 or more (sideboard up to 15)',copies:'Up to 4, except basic lands',life:'20',pool:'Every Standard set from Eighth Edition (2003) onward, plus the Modern Horizons sets. It never rotates.',
-  how:['Fast, powerful and very diverse — many different deck types are competitive.','Has its own banned list, updated a few times a year.'],tip:'Popular for tournaments at local stores.'},
- {k:'legacy',n:'Legacy',players:'2 players',deck:'60 or more (sideboard up to 15)',copies:'Up to 4, except basic lands',life:'20',pool:'Every card ever printed, minus a banned list',
-  how:['Very powerful older cards and combos are legal, so games can be decided in the first few turns.','Cards are banned rather than restricted.'],tip:'Many key cards are old and expensive.'},
- {k:'vintage',n:'Vintage',players:'2 players',deck:'60 or more (sideboard up to 15)',copies:'Up to 4, except basic lands — and only 1 of any card on the restricted list',life:'20',pool:'Every card ever printed. Very few cards are banned; the strongest are “restricted” to one copy instead.',
-  how:['The only format where the famous “Power Nine” (Black Lotus, the Moxes…) are legal.','The restricted list is why this app shows “Restricted to 1 copy” for some cards.'],tip:'The most powerful — and most expensive — format.'},
- {k:'pauper',n:'Pauper',players:'2 players',deck:'60 or more (sideboard up to 15)',copies:'Up to 4, except basic lands',life:'20',pool:'Only cards that have been printed at common rarity (in paper or on Magic Online)',
-  how:['If a card has ever been a common in any set, every printing of it is legal.','Cheap to build but surprisingly deep and competitive.'],tip:'Great budget format.'},
- {k:'brawl',n:'Brawl',players:'2 players (mostly on MTG Arena)',deck:'Exactly 100 cards, including your commander',copies:'1 of each card (singleton), except basic lands',life:'25 (30 in multiplayer)',pool:'A large, non-rotating pool — on Arena, every card available there',
-  how:['Like Commander, but your commander can be a legendary creature or a planeswalker.','Color identity and commander tax work the same as in Commander.','There is no commander-damage rule.'],tip:'On Arena this used to be called Historic Brawl.'},
- {k:'standardbrawl',n:'Standard Brawl',players:'2 players (also multiplayer)',deck:'Exactly 60 cards, including your commander',copies:'1 of each card (singleton), except basic lands',life:'25 (30 in multiplayer)',pool:'Only cards that are legal in Standard',
-  how:['A smaller Commander-style format using only current Standard cards.','Your commander can be a legendary creature or a planeswalker.'],tip:'An easy first step toward Commander.'},
- {k:'oathbreaker',n:'Oathbreaker',players:'3–5 players, free-for-all',deck:'Exactly 60 cards: 1 planeswalker (your Oathbreaker), 1 signature spell, and 58 others',copies:'1 of each card (singleton), except basic lands',life:'20',pool:'Almost every card ever printed, minus the Oathbreaker banned list',
-  how:['Your Oathbreaker is a planeswalker and sits in the command zone.','Your signature spell is an instant or sorcery in your Oathbreaker’s colors. You can only cast it while your Oathbreaker is on the battlefield.','Both cost {2} more each time they are recast from the command zone.'],tip:'Faster games than Commander.'},
- {k:'paupercommander',n:'Pauper Commander (PDH)',players:'3–5 players, free-for-all',deck:'Exactly 100 cards, including your commander',copies:'1 of each card (singleton), except basic lands',life:'30',pool:'Commander: any uncommon creature. The other 99: commons only.',
-  how:['Commander rules, built on a budget.','16 combat damage from the same commander knocks a player out.'],tip:'Very cheap way to play Commander-style games.'},
- {k:'draft',n:'Booster Draft (Limited)',players:'Usually 8 players in a “pod”',deck:'40 or more',copies:'No limit — play as many copies as you drafted',life:'20',pool:'Only the cards you draft, plus as many basic lands as you like',
-  how:['Everyone opens a booster pack, keeps one card, and passes the rest to the left. Repeat until the pack is gone.','Do this with three packs (passing right for the second pack), then build a deck from the cards you picked.','About 17 lands and 23 spells is the usual starting point.'],tip:'Everyone starts equal — no collection needed.'},
- {k:'sealed',n:'Sealed Deck (Limited)',players:'Any number',deck:'40 or more',copies:'No limit',life:'20',pool:'Six booster packs that you open yourself, plus as many basic lands as you like',
-  how:['Open your six packs and build the best 40-card deck you can from them.','This is the format used at prerelease events.'],tip:'The easiest way to play with a brand-new set.'},
- {k:'2hg',n:'Two-Headed Giant',players:'4 players in two teams of two',deck:'Uses another format’s deck rules (often Sealed: 40 or more)',copies:'As in the format being played',life:'30 per team (shared)',pool:'As in the format being played',
-  how:['Teammates sit together, share one life total and take their turns at the same time.','You can show your hand to your teammate and plan together, but you each have your own cards and mana.'],tip:'A fun way to play with a partner.'}];
+ {k:'standard',n:'Standard',players:'2 players',deck:'Exactly 60 cards',copies:'Up to 4 cards with the same name, except basic Energy. Only 1 ACE SPEC card and 1 Radiant Pokémon per deck.',prizes:'6 Prize cards each',pool:'Cards with a current regulation mark — the small letter at the bottom left of the card. From April 10, 2026: H, I, J and newer. An older Trainer or Energy is fine when a reprint with the same name and text has a current mark.',
+  how:['The main tournament format, used at Pokémon League, Regionals and Worlds, and the default in Pokémon TCG Live.','You need at least 1 Basic Pokémon. Shuffle, draw 7, put a Basic Pokémon in the Active Spot and up to 5 on your Bench, then set aside 6 Prize cards.','Each turn: draw a card, attach 1 Energy, play Items and 1 Supporter, evolve, retreat once, then attack (which ends your turn). The player going first can’t attack or play a Supporter on their first turn.','Win by taking all your Prize cards, Knocking Out your opponent’s last Pokémon, or when your opponent can’t draw at the start of their turn.'],
+  tip:'Standard rotates once a year (usually in April): the oldest regulation mark leaves. Decks show a 🔄 Rotation watch for cards that are likely to leave next.'},
+ {k:'expanded',n:'Expanded',players:'2 players',deck:'Exactly 60 cards',copies:'Up to 4 cards with the same name, except basic Energy. Only 1 ACE SPEC card and 1 Radiant Pokémon per deck.',prizes:'6 Prize cards each',pool:'Every card from the Black & White series onward, except the cards on the Expanded banned list.',
+  how:['Same rules as Standard, with a much bigger card pool.','Played at some events and in the Pokémon TCG Live “Expanded” mode.'],
+  tip:'Expanded doesn’t rotate, so decks last longer — but powerful older combos are allowed too.'},
+ {k:'glc',n:'Gym Leader Challenge (community)',players:'2 players',deck:'Exactly 60 cards',copies:'Only 1 copy of each card (except basic Energy)',prizes:'6 Prize cards each',pool:'Cards legal in Expanded, with its own ban list. Every Pokémon must share one type. No Rule Box Pokémon (ex, V, VSTAR, VMAX, GX, EX) and no ACE SPEC cards.',
+  how:['A singleton format built around one type, like a Gym Leader’s team.','Build it here as a Casual deck — the app checks the 60 cards and the 4-copy rule, not the singleton or one-type rules.'],
+  tip:'A cheap, fun format that rewards using lots of different cards.'},
+ {k:'theme',n:'Battle decks and theme decks',players:'2 players',deck:'60 cards, ready to play out of the box',copies:'As the deck comes',prizes:'6 Prize cards each (some beginner decks use fewer)',pool:'The cards in the box.',
+  how:['League Battle Decks, ex Battle Decks and theme decks are preconstructed 60-card decks.','Great for learning or for a quick game; tweak them with cards from your collection.'],
+  tip:'Add the deck’s cards with “Pulled from” set to the deck’s name, so you always know which cards came with it.'}];
 function fxFormatsView(){const k=V.fmt||'casual',f=FXFMT.find(x=>x.k===k)||FXFMT[0],li=a=>`<ul style="margin:4px 0 0;padding-left:18px">${a.map(x=>`<li>${symHtml(x)}</li>`).join('')}</ul>`;
   return `<div class="f"><label>Choose a format</label><select onchange="V.fmt=this.value;render()">${FXFMT.map(x=>`<option value="${x.k}" ${x.k===f.k?'selected':''}>${esc(x.n)}</option>`).join('')}</select></div>
-  <div class="sec fmt"><h3 style="margin:4px 0 8px">${esc(f.n)}</h3>${f.casual?'<p style="font-size:17px;margin:6px 0 10px">Put 60 cards together and go nuts! <span class="mut">(Max 4 of any card besides basic land)</span></p>':
-  `<dl style="margin:0"><dt>Players</dt><dd>${esc(f.players)}</dd><dt>Deck size</dt><dd>${esc(f.deck)}</dd><dt>Copies allowed</dt><dd>${esc(f.copies)}</dd><dt>Starting life</dt><dd>${esc(f.life)}</dd><dt>Which cards are legal</dt><dd>${esc(f.pool)}</dd><dt>How it plays</dt><dd>${li(f.how)}</dd><dt>Good to know</dt><dd>${esc(f.tip)}</dd></dl>`}</div>
-  <p class="mut" style="font-size:12px">Banned and restricted cards change a few times a year. Open any card in your collection to see where it is legal right now.</p>`}
+  <div class="sec fmt"><h3 style="margin:4px 0 8px">${esc(f.n)}</h3>${f.casual?'<p style="font-size:17px;margin:6px 0 10px">Put 60 cards together and play however you and your friends like. <span class="mut">(The app still warns about more than 4 of a card, decks with no Basic Pokémon and broken evolution lines.)</span></p>':
+  `<dl style="margin:0"><dt>Players</dt><dd>${esc(f.players)}</dd><dt>Deck size</dt><dd>${esc(f.deck)}</dd><dt>Copies allowed</dt><dd>${esc(f.copies)}</dd><dt>Prize cards</dt><dd>${esc(f.prizes)}</dd><dt>Which cards are legal</dt><dd>${esc(f.pool)}</dd><dt>How it plays</dt><dd>${li(f.how)}</dd><dt>Good to know</dt><dd>${esc(f.tip)}</dd></dl>`}</div>
+  <p class="mut" style="font-size:12px">Legal cards change with each rotation and ban list update. Open any card in your collection to see whether it is legal in Standard and Expanded right now.</p>`}
 
 /* ---------- bulk import (collection + decks) ---------- */
 let IMP={stage:'idle',sq:null,text:'',dname:'',dfmt:'Casual',dtext:'',dadd:false};
@@ -394,11 +366,13 @@ function fxRowsToItems(rows){if(!rows.length)return null;const hd=rows[0].map(h=
 function fxParseList(text){const out=[];let section='';
   String(text).split(/\r?\n/).forEach(l=>{l=l.trim();if(!l||/^(\/\/|#)/.test(l))return;
     if(/^(deck|mainboard|main|main deck|sideboard|commander|companion|maybeboard|considering|about)\s*:?$/i.test(l)){section=l.replace(/:$/,'').toLowerCase();return}
+    if(/^(pok[eé]mon|trainers?|energy|total cards)\s*[:\-–]\s*\d*\s*$/i.test(l))return; /* Pokémon TCG Live / Limitless section lines (“Pokémon: 12”) */
     if(/^name\s+/i.test(l)&&!/^\d/.test(l))return;
     const m=l.match(/^(\d+)\s*x?\s+(.+)$/i);let qty=1,rest=l;if(m){qty=+m[1];rest=m[2]}
     rest=rest.replace(/\s+#!?\S.*$/,'').replace(/\s+\^.*$/,'');let fin='Normal';
     if(/\*F\*|\(foil\)/i.test(rest)){fin='Holo';rest=rest.replace(/\*F\*|\(foil\)/ig,'')}if(/\*E\*/i.test(rest)){fin='Reverse Holo';rest=rest.replace(/\*E\*/ig,'')}
     rest=rest.trim();let set='',num='';const p=rest.match(/^(.*?)\s+[\(\[]([A-Za-z0-9]{2,6})[\)\]](?:\s+([A-Za-z0-9\-★]+))?$/);if(p){rest=p[1];set=p[2].toLowerCase();num=p[3]||''}
+    else{const t=rest.match(/^(.+?)\s+([A-Z][A-Z0-9]{1,4}(?:-[A-Z0-9]{1,4})?)\s+([A-Z]{0,3}\d+[a-z]?)$/);if(t)rest=t[1]} /* “4 Pikachu ex SVI 63” (Pokémon TCG Live): set codes there aren't TCGdex ids, so the card is matched by name */
     rest=rest.trim();if(rest)out.push({name:rest,qty,set,setn:'',num,fin,price:'',src:'',notes:'',sid:'',section})});return out}
 function fxParseAny(text){const rows=fxCSV(text),first=(rows[0]||[]).map(h=>String(h).trim().toLowerCase());
   if(rows.length>1&&first.length>1&&first.some(h=>FXCOL.name.includes(h))){const it=fxRowsToItems(rows);if(it)return it}
@@ -427,12 +401,10 @@ async function fxResolve(items,onProg){
 function fxAddCard(c,n,fin,src,price,notes,ver){
   const nm=c.name;let e=findCard(nm),had=false;fin=fin||'Normal';
   if(e){had=cardSources(e).includes(src);e.finish=mergeFinish(e.finish||'Normal',e.qty,fin,n);e.qty+=n;if(!had)e.source=(e.source&&e.source!=='None'?e.source+', ':'')+src}
-  else{const f=c.card_faces?.[0]||c,L={W:'White',U:'Blue',B:'Black',R:'Red',G:'Green'},ci=(c.color_identity||[]).map(x=>L[x]).join('/'),tl=c.type_line||f.type_line||'';
-    D.cards.push({name:nm,source:src,colors:ci||(/Land/.test(tl)?'Land':'Colorless'),cost:c.mana_cost||f.mana_cost||'None',cmc:String(c.cmc??0),type:catOf(c),subtype:(tl.split(' — ')[1]||'None'),power:f.power||'None',toughness:f.toughness||'None',
-      text:c.oracle_text||f.oracle_text||'',keywords:(c.keywords||[]).join(', ')||'None',legal:c.legalities?.commander==='banned'?'Restricted: Banned in Commander':'None (Sanctioned Legal)',qty:n,finish:fin,status:'Added in app'});e=D.cards[D.cards.length-1];IDX=null}
-  const pr={art:sImg(c),art2:sImg2(c),set:c.set,setName:c.set_name,cn:c.collector_number,scryId:c.id};
-  if(!e.verified&&(!e.set||!(e.art||ART[e.name])))Object.assign(e,pr);if(ver&&!fxBasic(e)&&!/Basic Land/.test(c.type_line||''))fxSetCopies(e,c,n);
-  if(c.color_identity)e.ci=c.color_identity;if(c.legalities){e.leg=legOf(c.legalities);e.legAt=today()}fxSetPrice(e,c);
+  else{D.cards.push(fxCardObj(c,src,n,fin));e=D.cards[D.cards.length-1];IDX=null}
+  const pr=Object.assign({art:sImg(c),art2:sImg2(c),set:c.set,setName:c.set_name,cn:c.collector_number,scryId:c.id},fxRar(c));
+  if(!e.verified&&(!e.set||!(e.art||ART[e.name])))Object.assign(e,pr);if(ver&&!fxBasic(e)&&!/^Energy — Basic/.test(c.type_line||''))fxSetCopies(e,c,n);
+  if(c.color_identity)e.ci=c.color_identity;if(c.legalities){e.leg=legOf(c.legalities);e.legAt=today()}fxPokeSet(e,c);fxSetPrice(e,c);
   ART[e.name]=sImg(c)||ART[e.name]||'';ART2[e.name]=sImg2(c)||ART2[e.name]||'';
   D.acq.push({date:today(),name:nm,set:c.set,cn:c.collector_number,finish:fin,qty:n,source:src,price:price||'',notes:notes||'Bulk import',shared:had});return e}
 const fxImpProg=(d,t,what)=>{const b=document.getElementById('impb'),x=document.getElementById('impt');if(b)b.style.width=Math.max(3,Math.round(d/Math.max(1,t)*100))+'%';if(x)x.textContent=`${what||'Looking cards up'}… ${Math.min(d,t)} of ${t}`};
@@ -468,28 +440,28 @@ async function fxImpCommit(){
   const cm=it.find(x=>x.section==='commander'&&(x.own||x.card));
   D.decks.push({name,format:IMP.dfmt,sleeve:'',commander:isCmdFmt(IMP.dfmt)?(cm?cm.name:cards[0].name):'',info:'Imported deck list',cards,tokens:[]});
   save();IMP.stage='idle';IMP.items=null;IMP.dtext='';IMP.dname='';go('decks');V.deck=D.decks.length-1;render();scrollTo(0,0);toast(`Deck created${added?` — ${fxPl(added,'card')} added to your collection`:''}`);fetchArt()}
-function fxTemplate(){fxDownload('Name,Quantity,Set code,Collector number,Finish,Price,Notes\r\nLightning Bolt,4,m11,146,Normal,,\r\nSol Ring,1,c21,263,Foil,2.50,From Sam\r\nLlanowar Elves,2,,,,,Only the name is required\r\n','ptcg-import-template.csv','text/csv')}
+function fxTemplate(){fxDownload('Name,Quantity,Set code,Collector number,Finish,Price,Notes\r\nPikachu ex,1,sv08,57,Holo,,\r\nRare Candy,4,sv01,191,Normal,2.50,From Sam\r\nCharmander,3,,,,,Only the name is required\r\n','ptcg-import-template.csv','text/csv')}
 function fxGuide(){fxDownload(`PokeDeckMaster — bulk import guide
 
-1. Open mtg-import-template.csv in Excel, Google Sheets or Numbers.
+1. Open ptcg-import-template.csv in Excel, Google Sheets or Numbers.
 2. Put one card per row. Only "Name" is required.
-     Name              The card's name in English (e.g. Lightning Bolt)
+     Name              The card's name in English (e.g. Pikachu ex)
      Quantity          How many copies (blank = 1)
-     Set code          The 3-5 letter set code printed at the bottom-left of the card (e.g. M11). Optional.
-     Collector number  The number printed next to the set code (e.g. 146). Optional, but with the set code it picks the exact artwork.
-     Finish            Normal, Foil or Etched Foil (blank = Normal)
+     Set code          The TCGdex set id (e.g. sv08 for Surging Sparks). Optional — leave it blank if you're not sure.
+     Collector number  The number at the bottom of the card, before the slash (e.g. 57 in 57/191). Optional, but with the set code it picks the exact artwork.
+     Finish            Normal, Holo or Reverse Holo (blank = Normal)
      Price             What you paid. Optional.
      Notes             Anything you like. Optional.
 3. Delete the three example rows, then save or download the sheet as CSV (.csv). Excel files (.xlsx) also work.
 4. In the app: More > Bulk import > Choose a file. Check the preview, then confirm.
 
 You can also paste a plain list instead of using a file, one card per line:
-     4 Lightning Bolt
-     1 Sol Ring (C21) 263
-     2x Llanowar Elves *F*          (*F* = foil)
+     4 Rare Candy
+     1 Pikachu ex SSP 57            (Pokémon TCG Live format: matched by name)
+     2x Charmander *F*              (*F* = holo, *E* = reverse holo)
 
-Files exported from Moxfield, Archidekt, ManaBox, Deckbox and MTGGoldfish can be imported as they are.
-Cards you already own get their quantity increased. Nothing is added until you confirm the preview.
+Collection exports from other apps (CSV files with a card-name column) can be imported as they are.
+Anything that can't be matched can be skipped and fixed later. Cards you already own get their quantity increased. Nothing is added until you confirm the preview.
 `,'ptcg-import-guide.txt','text/plain')}
 function fxExportCSV(){const q=v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':String(v??''),rows=[['Name','Quantity','Set code','Collector number','Finish','Pulled from','Type']];
   D.cards.forEach(c=>{const fm=finMapOf(c);Object.keys(fm).filter(k=>fm[k]>0).forEach(k=>rows.push([c.name,fm[k],c.set||'',c.cn||'',k,c.source&&c.source!=='None'?c.source:'',c.type||'']))});
@@ -509,133 +481,18 @@ function fxImportView(){
   return `<h3>Import cards into your collection</h3><p class="mut">Add many cards at once from a file or a pasted list. You see a preview first — nothing is added until you confirm.</p>
   ${(D.imports||[]).length?`<p class="mut" style="font-size:13px">Earlier imports and their artwork checks are in <a href="#" onclick="V.sub='imphist';render();scrollTo(0,0);return false">More → Import history</a>.</p>`:''}<p class="mut" style="font-size:12px">You’ll choose where the cards were pulled from (one “Pulled from” for the whole import) on the last screen, before anything is added.</p>
   <div class="row"><label class="btn pri">📄 Choose a file (CSV, text or Excel)<input type="file" accept=".csv,.tsv,.txt,.xlsx,.xls,text/*" hidden onchange="fxImpFile(this.files[0]);this.value=''"></label></div>
-  <div class="f"><label>…or paste a list (one card per line)</label><textarea rows="5" placeholder="4 Lightning Bolt&#10;1 Sol Ring (C21) 263&#10;2x Llanowar Elves *F*" oninput="IMP.text=this.value">${esc(IMP.text)}</textarea></div><div class="row"><button onclick="fxImpText()">Read pasted list</button></div>
+  <div class="f"><label>…or paste a list (one card per line)</label><textarea rows="5" placeholder="4 Rare Candy&#10;1 Pikachu ex SSP 57&#10;2x Charmander *F*" oninput="IMP.text=this.value">${esc(IMP.text)}</textarea></div><div class="row"><button onclick="fxImpText()">Read pasted list</button></div>
   <details class="g"><summary>📝 Template and guide for building your own file</summary><p class="mut">Download the template, fill in one card per row in Excel or Google Sheets, save it as CSV, then choose it above. Only the card name is required; set code + collector number pick the exact artwork.</p><div class="row"><button onclick="fxTemplate()">⬇ CSV template</button><button onclick="fxGuide()">⬇ Guide (text file)</button></div>
-  ${tbl(['Column','What goes in it'],[['Name','Card name (required)'],['Quantity','Copies — blank means 1'],['Set code','3–5 letters at the bottom-left of the card, e.g. M11'],['Collector number','The number next to the set code'],['Finish','Normal, Holo or Reverse Holo'],['Price / Notes','Optional']])}</details>
+  ${tbl(['Column','What goes in it'],[['Name','Card name (required)'],['Quantity','Copies — blank means 1'],['Set code','TCGdex set id, e.g. sv08 (optional)'],['Collector number','The number next to the set code'],['Finish','Normal, Holo or Reverse Holo'],['Price / Notes','Optional']])}</details>
   <details class="g"><summary>🌐 Import from another website or app</summary><p class="mut">These let you build a collection (several by scanning with your camera) and export it as a CSV file. Export there, then use “Choose a file” above — the columns are recognised automatically.</p><ul style="padding-left:18px;margin:6px 0">
-  ${site('Moxfield','https://moxfield.com','collection and decks; export the collection as CSV')}${site('Archidekt','https://archidekt.com','collection and decks; CSV export')}${site('ManaBox','https://manabox.app','phone app with a fast card scanner; Collection → top-right menu → export CSV')}${site('Deckbox','https://deckbox.org','inventory export as CSV')}${site('MTGGoldfish','https://www.mtggoldfish.com','collection export as CSV')}</ul><p class="mut" style="font-size:12px">Other scanner apps (Delver Lens, Dragon Shield, TCGplayer) also export CSV files with a card-name column, which is all this import needs. Their menus change over time, so look for “Export” or “Download CSV”.</p></details>
-  <h3>Import a deck list</h3><p class="mut">Paste a deck exported as text from Moxfield, Archidekt, MTG Arena or most deck sites (lines like “1 Sol Ring”). A line that says “Commander” before a card marks the commander; sideboard and maybeboard sections are skipped.</p>
+  ${site('Collectr','https://getcollectr.com','phone app with a card scanner and price tracking; export your portfolio as CSV')}${site('TCGplayer','https://www.tcgplayer.com','app scanner and collection; export as CSV')}</ul><p class="mut" style="font-size:12px">Other scanner apps also export CSV files with a card-name column, which is all this import needs. Their menus change over time, so look for “Export” or “Download CSV”.</p></details>
+  <h3>Import a deck list</h3><p class="mut">Paste a deck exported from Pokémon TCG Live, Limitless or most deck sites (lines like “4 Pikachu ex SVI 63” or “4 Rare Candy”). Section lines such as “Pokémon: 12” are skipped.</p>
   <div class="f"><label>Deck name</label><input value="${esc(IMP.dname)}" oninput="IMP.dname=this.value"><label>Format</label><select onchange="IMP.dfmt=this.value">${fmtOptions(IMP.dfmt)}</select>
-  <label>Deck list</label><textarea rows="5" placeholder="Commander&#10;1 Atraxa, Praetors’ Voice&#10;&#10;Deck&#10;1 Sol Ring&#10;10 Forest" oninput="IMP.dtext=this.value">${esc(IMP.dtext)}</textarea>
+  <label>Deck list</label><textarea rows="5" placeholder="Pokémon: 4&#10;4 Pikachu ex SVI 63&#10;Trainer: 4&#10;4 Rare Candy SVI 191&#10;Energy: 10&#10;10 Basic Lightning Energy SVE 4" oninput="IMP.dtext=this.value">${esc(IMP.dtext)}</textarea>
   <label><input type="checkbox" ${IMP.dadd?'checked':''} onchange="IMP.dadd=this.checked">Also add cards I don’t own to my collection</label></div><div class="row"><button onclick="fxImpDeck()">Read deck list</button></div>
   <h3>Export</h3><p class="mut">Save your collection as a CSV file that other sites, or a friend using this app, can import.</p><div class="row"><button onclick="fxExportCSV()">⬇ Export my collection as CSV</button></div>`}
-function fxAfterMore(){if(V.sub==='others')ocDraw();if(V.sub==='matchups')simFill()}
+function fxAfterMore(){if(V.sub==='others')ocDraw()}
 
-/* ---------- battle simulator (page side) ----------
-   The game engine lives in sim.js (engine v2, shared by the website and the Android app). This part gathers each deck's
-   cards — Scryfall's current rules text when it can get it (offline card database first, then Scryfall), else the text
-   saved on the card — and runs the engine in a Web Worker so the screen stays responsive (on the page if a worker can't start). */
-const SIMTXT=new Map();
-const simKw=k=>String(k||'').split(/\n|;/).map(x=>x.split(':')[0].trim()).filter(x=>x&&x!=='None'&&x.length<30);
-function simCatalog(c,name){if(!c)return null;const nn=v=>v==null||v==='None'?'':String(v);
-  return {name:c.name||name,type_line:nn(c.type)+(c.subtype&&!/land/i.test(c.subtype)&&!nn(c.type).includes(c.subtype)?' — '+c.subtype:''),mana_cost:nn(c.cost),cmc:c.cmc,oracle_text:nn(c.text),power:nn(c.power),toughness:nn(c.toughness),keywords:simKw(c.keywords),loyalty:nn(c.loyalty)}}
-const simFace=x=>{if(!x)return null;const f=(x.card_faces||[])[0]||{};return {name:x.name,type_line:x.type_line||f.type_line,mana_cost:x.mana_cost!=null?x.mana_cost:f.mana_cost,cmc:x.cmc,oracle_text:x.oracle_text!=null?x.oracle_text:f.oracle_text,power:x.power!=null?x.power:f.power,toughness:x.toughness!=null?x.toughness:f.toughness,keywords:x.keywords||[],produced_mana:x.produced_mana,loyalty:x.loyalty!=null?x.loyalty:f.loyalty}};
-function simDeck(deck,cards,label){const idx=new Map(cards.map(c=>[norm(front(c.name)),c]));
-  const L=deck.cards.map(e=>({name:e.name,main:fxMainQ(e),side:fxSideOK(deck)?Math.min(e.side||0,e.qty):0,card:simCatalog(idx.get(norm(front(e.name))),e.name)}));
-  return {fmt:deck.format||'',name:label||deck.name,cmdFmt:isCmdFmt(deck.format),life:(dfmt(deck.format)||{}).life||20,n:L.reduce((a,e)=>a+e.main,0),sideN:L.reduce((a,e)=>a+e.side,0),
-    list:deck.cards.map(e=>`${fxMainQ(e)} ${e.name}`).filter(x=>!/^0 /.test(x)).join('\n')+(fxSideN(deck.cards)?'\n\nSideboard:\n'+deck.cards.filter(e=>e.side).map(e=>`${e.side} ${e.name}`).join('\n'):''),
-    commander:deck.commander||'',raw:{name:label||deck.name,commander:deck.commander||'',life:(dfmt(deck.format)||{}).life||20,cards:L}}}
-/* swap in Scryfall's current card data (offline database first). Returns how many cards use it. */
-async function simEnrich(decks,onProg){const all=[...new Set(decks.flatMap(d=>d.raw.cards.map(e=>front(e.name))))],need=all.filter(n=>!SIMTXT.has(norm(n)));
-  for(let i=0;i<need.length;i+=75){onProg&&onProg(i,need.length);try{const r=await scryFetch('https://api.scryfall.com/cards/collection',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({identifiers:need.slice(i,i+75).map(name=>({name}))})});
-    if(!r||!r.ok)break;((await r.json()).data||[]).forEach(x=>SIMTXT.set(norm(front(x.name)),simFace(x)))}catch(e){break}}
-  let k=0;decks.forEach(d=>d.raw.cards.forEach(e=>{const x=SIMTXT.get(norm(front(e.name)));if(x){e.card=x;k++}}));return k}
-/* run the engine: Web Worker when possible, otherwise on the page */
-function simEngine(A,B,o,onProg){return new Promise((ok,bad)=>{let w=null;
-  try{if(window.Worker&&/^(https?|capacitor):/.test(location.protocol))w=new Worker('sim.js')}catch(e){w=null}
-  const local=()=>{if(!window.SIM2)return bad(new Error('The simulator file didn’t load — reload the app and try again.'));SIM2.run(A,B,o,onProg).then(ok,bad)};
-  if(!w)return local();let started=false;
-  w.onmessage=ev=>{const d=ev.data||{};started=true;if(d.type==='prog')onProg&&onProg(d.k,d.t);else if(d.type==='done'){w.terminate();ok(d.r)}else if(d.type==='err'){w.terminate();bad(new Error(d.msg))}};
-  w.onerror=e=>{e.preventDefault&&e.preventDefault();w.terminate();if(!started)local();else bad(new Error('The simulation stopped unexpectedly.'))};
-  w.postMessage({type:'run',A,B,o})})}
-/* ± margin of error (95%) for a win rate */
-const simMoe=(w,n)=>{if(!n)return 0;const p=w/n;return Math.round(1.96*Math.sqrt(p*(1-p)/n)*1000)/10};
-
-/* ---------- Matchups page ---------- */
-const simMaster=()=>{let s=D.matchups.find(x=>/MASTER MATCHUP/i.test(x.title||''));if(!s){s={title:'1. MASTER MATCHUP SIMULATION SUMMARY LOG',rows:[['Matchup ID','Match Date','Deck A','Deck B','Format','Simulated Matches','Deck A Wins (%)','Deck B Wins (%)','Avg Match Length','Matchup Status']]};D.matchups.unshift(s)}return s};
-const simVer=s=>s.v>=2?`engine v${s.v}`:'engine v1 (older)';
-/* per-card report for one deck: win rate in games where the card was drawn, and games it was stuck in hand */
-function simCardTbl(s,k){const L=(s.cards||[])[k]||[];if(!L.length)return '<p class="mut">No card data.</p>';const pc=(a,b)=>b?Math.round(a/b*100)+'%':'—';
-  return tbl(['Card','Drawn in','Wins when drawn','Stuck in hand'],L.map(x=>[x.n,String(x.s),pc(x.w,x.s),x.k?`${x.k} (${pc(x.k,x.s)})`:'—']))}
-function fxSimLog(id){const s=simGet(id);if(!s||!s.log)return;
-  openM(`<h3>👁 Sample game</h3><p class="mut">${esc(simName(s,'a'))} vs ${esc(simName(s,'b'))} — one game played turn by turn, exactly as the simulator saw it (${esc(simVer(s))}). Every game is different; this is just the first one.</p>
-  <div class="simlog">${s.log.map(l=>/^— Turn/.test(l)?`<div class="slt">${esc(l.replace(/^— /,''))}</div>`:`<div class="${/^\s/.test(l)?'sli':'sl'}">${esc(l.trim())}</div>`).join('')}</div>`)}
-function fxMatchups(){const ms=D.matchups.find(x=>/MASTER MATCHUP/i.test(x.title||'')),rows=ms?ms.rows.slice(1):[],rest=D.matchups.filter(x=>x!==ms),sims=[...(D.sims||[])].reverse(),pc=(a,b)=>b?Math.round(a/b*1000)/10+'%':'—',moe=(a,b)=>b?` ±${simMoe(a,b)}%`:'';
-  return `<h3>⚔ Simulate a battle</h3><p class="mut">Pick any two decks — yours or ones from collections other people shared with you. The app plays the games itself and adds the result to the log below.</p>
-  <div class="f"><label>Deck A</label><select id="simA" onchange="V.simA=this.value"></select><label>Deck B</label><select id="simB" onchange="V.simB=this.value"></select>
-  <label>Number of ${V.simBo3?'matches':'games'}</label><select id="simN" onchange="V.simN=+this.value">${[100,500,1000,5000].map(n=>`<option ${(V.simN||1000)===n?'selected':''}>${n}</option>`).join('')}</select>
-  <label style="display:flex;gap:8px;align-items:center;font-weight:400;margin-top:6px"><input type="checkbox" ${V.simBo3?'checked':''} onchange="V.simBo3=this.checked;render()"> Best of three (games 2 and 3 use the side deck)</label></div>
-  <div class="row"><button class="pri" onclick="fxSimRun()">⚔ Run simulation</button></div><div id="simout"></div>
-  <details class="g"><summary>How accurate is this?</summary><p class="mut">It is a simplified model (${esc(simVer({v:(window.SIM2&&SIM2.SIMV)||2}))}), not a full rules engine. It uses each card’s current rules text from Scryfall (or the saved card database), then:</p>
-  <ul class="mut"><li><b>Mana:</b> lands only make their real colors and spells need the right colors; tapped lands, fetch lands, mana rocks and mana creatures count.</li>
-  <li><b>Mulligans:</b> London mulligan — draw 7, mulligan bad hands, put cards on the bottom.</li>
-  <li><b>Cards:</b> creatures with their keywords, removal, burn, board wipes, card draw, ramp, tokens, counterspells, discard, lifegain, anthems, auras and equipment, artifact/enchantment removal, planeswalkers, commanders (with tax).</li>
-  <li><b>Abilities:</b> “enters”, “dies”, “attacks” and upkeep triggers, and activated abilities such as pingers, card draw and mana.</li>
-  <li><b>Instant speed:</b> holds up counterspells and removal, uses combat tricks, flashes creatures and draws at the end of the opponent’s turn.</li>
-  <li><b>Combat:</b> attacks when it’s safe or lethal and keeps blockers back so it can’t be killed on the swing back.</li>
-  <li><b>Best of three:</b> game 1 with the main deck; then the strongest side-deck cards for that opponent replace the weakest main-deck cards.</li></ul>
-  <p class="mut">Combos, unusual cards and clever play aren’t modelled, so treat the numbers as a guide. The “±” is the margin of error: run more games to make it smaller. Results marked “engine v1 (older)” came from the earlier, simpler simulator and can’t be compared directly with new ones. Use “Ask an AI” on a result for a second opinion that understands synergies.</p></details>
-  <h3>Simulation log</h3>${rows.length?tbl(['ID','Date','Deck A','Deck B','Format','Games','A wins','B wins','Avg length','Status',''],[...rows].reverse().map(r=>[...r.slice(0,10).map(noEmoji),{h:`<button class="danger" data-rw style="padding:4px 8px" onclick="fxSimDel('${esc(r[0])}')">✕</button>`}])):'<p class="mut">No matchups have been run yet.</p>'}
-  ${sims.map(s=>{const A=esc(simName(s,'a')),B=esc(simName(s,'b')),apl=Array.isArray(s.ap)?s.ap:null,adr=Array.isArray(s.apd)?s.apd:Array.isArray(s.ad)?s.ad:null,G=s.games||s.n;
-    return `<details class="g" ${V.simOpen===s.id?'open':''}><summary>${esc(s.id)} · ${A} vs ${B} · ${s.bo3?`${pc(s.m.a,s.n)} / ${pc(s.m.b,s.n)} of matches`:`${pc(s.aw,G)} / ${pc(s.bw,G)}`} <span class="simv${s.v>=2?'':' old'}">${esc(simVer(s))}</span></summary>
-    ${tbl(['',A,B],[
-      ...(s.bo3?[['Matches won (best of three)',`${s.m.a} (${pc(s.m.a,s.n)}${moe(s.m.a,s.n)})`,`${s.m.b} (${pc(s.m.b,s.n)}${moe(s.m.b,s.n)})`]]:[]),
-      [s.bo3?'Games won (all games)':'Overall wins',`${s.aw} (${pc(s.aw,G)}${s.v>=2?moe(s.aw,G):''})`,`${s.bw} (${pc(s.bw,G)}${s.v>=2?moe(s.bw,G):''})`],
-      ...(s.bo3&&s.g1?[['Game 1 (main decks)',pc(s.g1[0],s.g1[0]+s.g1[1]+s.g1[2]),pc(s.g1[1],s.g1[0]+s.g1[1]+s.g1[2])],['Games 2–3 (after side deck)',pc(s.post[0],s.post[0]+s.post[1]+s.post[2]),pc(s.post[1],s.post[0]+s.post[1]+s.post[2])]]:[]),
-      ...(s.v>=2&&apl&&adr?[[`${A}’s win rate going first`,pc(apl[0],apl[1]),''],[`${A}’s win rate going second`,pc(adr[0],adr[1]),'']]:apl&&adr?[['Win rate when '+s.a+' goes first',pc(apl[0],apl[1]),''],['Win rate when '+s.b+' goes first',pc(adr[0],adr[1]),'']]:[]),
-      ['Draws / stalled games',String(s.dr),''],['Average game length',s.avg+' turns','']])}
-    ${s.bo3?`<div class="sec"><h4>Side deck swaps for games 2–3</h4>${[['a',s.planA],['b',s.planB]].map(([k,P])=>`<p class="mut" style="margin:4px 0"><b>${k==='a'?A:B}:</b> ${P&&P.length?esc(Object.entries(P.reduce((o,[i,x])=>{const key=`${x} → ${i}`;o[key]=(o[key]||0)+1;return o},{})).map(([t,n])=>`${n}× ${t}`).join(', ')):'no swaps (no side deck, or nothing better for this matchup)'}</p>`).join('')}</div>`:''}
-    ${(s.unkA||[]).length||(s.unkB||[]).length?`<p class="mut" style="font-size:12px">Cards the simulator had no data for (treated as plain 3-mana spells): ${esc([...(s.unkA||[]),...(s.unkB||[])].slice(0,30).join(', '))}</p>`:''}
-    ${s.v>=2&&s.txt!=null?`<p class="mut" style="font-size:12px">${s.txt?`Card text: ${s.txt} of ${s.tot} cards used TCGdex’s current rules text; the rest used the text saved on the card.`:'Card text: TCGdex couldn’t be reached, so the text saved on each card was used.'}</p>`:''}
-    ${s.cards?`<details class="g"><summary>📊 Card report</summary><p class="mut">“Wins when drawn” is the deck’s win rate in games where that card was drawn. “Stuck in hand” counts games where it stayed in hand although there were enough lands — usually because the right colors were missing.</p><h4>${A}</h4>${simCardTbl(s,0)}<h4>${B}</h4>${simCardTbl(s,1)}</details>`:''}
-    ${s.note?`<div class="sec"><h4>AI commentary</h4><pre style="white-space:pre-wrap">${esc(s.note)}</pre></div>`:''}
-    <div class="row">${s.log?`<button onclick="fxSimLog('${s.id}')">👁 Watch a sample game</button>`:''}<button data-rw onclick="fxSimCopy('${s.id}')">📋 Copy AI prompt</button><button data-rw onclick="fxSimAsk('${s.id}')">✨ Ask an AI (uses your key)</button></div>
-    <div class="f" data-rw><label>Paste the AI’s answer here to keep it with this result</label><textarea rows="3" id="sn-${s.id}">${esc(s.note||'')}</textarea></div><div class="row" data-rw><button onclick="fxSimNote('${s.id}')">Save commentary</button></div></details>`}).join('')}
-  ${rest.length?`<details class="g"><summary>Earlier analysis from your spreadsheet</summary>${rest.map(s=>`<h3>${esc(s.title)}</h3>${tbl(s.rows[0].map(noEmoji),s.rows.slice(1).map(r=>r.map(noEmoji)))}`).join('')}</details>`:''}`}
-async function simFill(){await ocLoad();const a=document.getElementById('simA'),b=document.getElementById('simB');if(!a||!b)return;
-  const opts=[...D.decks.map((d,i)=>[`m:${i}`,d.name]),...OC.flatMap(r=>r.data.decks.map((d,i)=>[`o:${r.id}:${i}`,fxDeckTitle(d,r.given||r.data.owner||r.name)+(r.status==='signed'?' ✓':'')]))];
-  const h=sel=>opts.map(([v,l])=>`<option value="${esc(v)}" ${sel===v?'selected':''}>${esc(l)}</option>`).join('')||'<option value="">No decks yet</option>';
-  if(!V.simA||!opts.some(o=>o[0]===V.simA))V.simA=opts[0]?.[0]||'';if(!V.simB||!opts.some(o=>o[0]===V.simB))V.simB=(opts[1]||opts[0]||[''])[0];a.innerHTML=h(V.simA);b.innerHTML=h(V.simB)}
-function simPick(v){const p=String(v).split(':');if(p[0]==='m'){const d=D.decks[+p[1]];return d&&Object.assign(simDeck(d,D.cards),{owner:D.uid||'',deck:d.name})}const r=(OC||[]).find(x=>x.id===p[1]),d=r&&r.data.decks[+p[2]];return d&&Object.assign(simDeck(d,r.data.cards,`${d.name} (${r.name})`),{owner:r.uid||'',deck:d.name})}
-/* deck names: new results keep them in adn/bdn; older ones in ad/bd (ad was also used for the first-player numbers) */
-const simName=(s,k)=>{const dn=s[k+'dn']||(typeof s[k+'d']==='string'?s[k+'d']:''),o=s[k+'o'],r=o&&o!==D.uid&&(OC||[]).find(x=>x.uid===o&&!x.sep);return r&&dn?`${dn} (${r.name})`:s[k]};
-async function fxSimRun(){const A=simPick(V.simA),B=simPick(V.simB),n=V.simN||1000,bo3=!!V.simBo3,out=document.getElementById('simout');if(!A||!B)return toast('Pick two decks first');
-  for(const d of [A,B])if(d.n<20)return toast(`${d.name} has only ${d.n} cards — add more before simulating`);
-  const what=bo3?`${n} best-of-three matches`:`${n} games`,noSide=bo3?[A,B].filter(d=>!d.sideN).map(d=>d.name):[];
-  if(V.simA===V.simB&&!(await ask(`Both sides are the same deck (a mirror match). Run ${what} anyway?`)))return;
-  if(V.simA!==V.simB&&!(await ask(`Run ${what} of ${A.name} vs ${B.name}?${noSide.length?`\n\n${noSide.join(' and ')} ${noSide.length>1?'have':'has'} no side deck, so games 2 and 3 use the same cards.`:''}\n\nThe result is added to the Simulation log.`)))return;
-  out.innerHTML=`<p class="mut" id="simt">Getting card rules text…</p><div class="pbar"><i id="simb" style="width:2%"></i></div>`;
-  const bar=(d,t,msg)=>{const b=document.getElementById('simb'),x=document.getElementById('simt');if(b)b.style.width=Math.max(2,Math.round(d/t*100))+'%';if(x)x.textContent=msg};
-  const txt=await simEnrich([A,B],(d,t)=>bar(d,t,`Getting card rules text… ${d} of ${t}`)),tot=A.raw.cards.length+B.raw.cards.length;
-  let r;try{r=await simEngine(A.raw,B.raw,{n,bo3},(d,t)=>bar(d,t,`Playing ${bo3?'matches':'games'}… ${d} of ${t}`))}catch(e){out.innerHTML='';return toast(String(e&&e.message||e).slice(0,160))}
-  const G=r.games,ms=simMaster(),num=Math.max(0,...ms.rows.slice(1).map(x=>parseInt(String(x[0]).replace(/\D/g,''))||0))+1,id='MATCH-'+String(num).padStart(3,'0'),pct=(v,t)=>(Math.round(v/t*1000)/10).toFixed(1);
-  const fmt=A.fmt&&A.fmt===B.fmt?`${A.fmt} (${fmtSize(A.fmt)} Cards)`:'Mixed formats',wa=bo3?r.m.a:r.aw,wb=bo3?r.m.b:r.bw;
-  ms.rows.push([id,today(),A.name,B.name,fmt,bo3?`${n} (best of 3)`:String(n),`${wa} (${pct(wa,n)}% ±${simMoe(wa,n)})`,`${wb} (${pct(wb,n)}% ±${simMoe(wb,n)})`,`${r.avg} Turns`,`Simulated in app (engine v${r.v})`]);
-  D.sims.push({id,v:r.v,date:today(),a:A.name,b:B.name,fmt,n,bo3,games:G,aw:r.aw,bw:r.bw,dr:r.dr,avg:r.avg,ap:r.ap,apd:r.ad,m:r.m,g1:r.g1,post:r.post,planA:r.planA,planB:r.planB,cards:r.cards,log:(r.log||[]).slice(0,400),txt,tot,
-    unkA:r.unkA,unkB:r.unkB,la:A.list,lb:B.list,ca:A.commander,cb:B.commander,ao:A.owner,bo:B.owner,adn:A.deck,bdn:B.deck,note:''});
-  V.simOpen=id;save();render();toast(`${A.name} ${pct(wa,n)}% — ${B.name} ${pct(wb,n)}%${bo3?' of matches':''}`)}
-async function fxSimDel(id){if(!(await ask(`Remove ${id} from the matchup log?`)))return;const ms=simMaster();ms.rows=ms.rows.filter((r,i)=>i===0||r[0]!==id);D.sims=(D.sims||[]).filter(s=>s.id!==id);save();render()}
-function fxSimPrompt(s){const v2=s.v>=2,pc=(a,b)=>b?Math.round(a/b*1000)/10+'%':'—',G=s.games||s.n,cr=k=>((s.cards||[])[k]||[]).slice(0,40).map(x=>`${x.n}: drawn in ${x.s} games, ${pc(x.w,x.s)} wins when drawn${x.k?`, stuck in hand ${x.k}×`:''}`).join('\n');
-  return `You are an expert Magic: The Gathering analyst. Two decks were played against each other in a simplified simulator (${v2?'engine v2: it models colored mana, London mulligans, creatures and combat keywords, removal, burn, wipes, card draw, ramp, tokens, counterspells, discard, enters/dies/attacks/upkeep triggers, simple activated abilities, instant-speed removal/counters/combat tricks'+(s.bo3?', and best-of-three matches with side-deck swaps':'')+', but not combos or complex cards':'an older, simpler engine: mana, creatures, combat keywords, removal, burn, card draw and ramp, but not triggered abilities or combos'}).
-
-Simulator result (${s.fmt}): ${s.bo3?`${s.n} best-of-three matches — ${s.a} won ${s.m.a}, ${s.b} won ${s.m.b}. Over all ${G} games: `:`${s.n} games: `}${s.a} won ${s.aw}, ${s.b} won ${s.bw}, ${s.dr} drawn or stalled. Average game length ${s.avg} turns.${s.bo3&&(s.planA||[]).length?`\nSide deck swaps for ${s.a}: ${s.planA.map(([i,o])=>`${o} → ${i}`).join(', ')}.`:''}${s.bo3&&(s.planB||[]).length?`\nSide deck swaps for ${s.b}: ${s.planB.map(([i,o])=>`${o} → ${i}`).join(', ')}.`:''}
-
-Please give: (1) your own estimate of the real win rate and whether the simulator is likely over- or under-rating either deck, and why; (2) the key cards and synergies in each deck for this matchup; (3) how each deck should play the matchup; (4) two or three card changes that would improve each deck against the other${s.bo3?', including side deck choices':''}. Keep it under 350 words.
-
-DECK A — ${s.a}${s.ca?' (commander: '+s.ca+')':''}:
-${s.la||'(list not saved)'}
-
-DECK B — ${s.b}${s.cb?' (commander: '+s.cb+')':''}:
-${s.lb||'(list not saved)'}${s.cards?`
-
-Simulator card report for ${s.a}:
-${cr(0)}
-
-Simulator card report for ${s.b}:
-${cr(1)}`:''}`}
-const simGet=id=>(D.sims||[]).find(s=>s.id===id);
-function fxSimCopy(id){const s=simGet(id);if(!s)return;navigator.clipboard.writeText(fxSimPrompt(s)).then(()=>toast('Prompt copied — paste it into your AI app, then paste its answer back here'),()=>toast('Could not copy'))}
-async function fxSimNote(id){const s=simGet(id),el=document.getElementById('sn-'+id);if(!s||!el)return;if(!(await ask('Save this note on the matchup?')))return;s.note=el.value.trim();V.simOpen=id;save();render();toast('Commentary saved')}
 // One place that talks to the AI providers. Times out (default 3 min) and can be cancelled; gives a clear message for every failure.
 /* AI call (Option B). Streams the answer (owner report: generating hit the 3-minute limit): text arrives bit by bit, o.onText(textSoFar) shows progress,
    and the call is only stopped when NOTHING arrives for o.idle ms (default 2 min) or the whole answer takes longer than o.timeout (default 10 min).
@@ -668,7 +525,6 @@ async function fxCallAI(p,o){o=o||{};const key=AIKEY.trim(),model=G.model.trim()
   if(!txt)throw new Error('The AI sent back an empty reply'+(fin?` (${fin})`:j&&j.candidates?.[0]?.finishReason?` (${j.candidates[0].finishReason})`:j&&j.stop_reason?` (${j.stop_reason})`:'')+'. Try again or pick another model.');return txt}
 /* progress text while the AI writes: how many card lines have arrived */
 const fxAiProg=t=>{const n=(String(t).split(/^\s*---+\s*$/m)[0].match(/^\s*[-•*]?\s*(?:(?:SIDE\s+)?(?:IN|OUT)\s+)?\d+\s*x?\s+\S/gim)||[]).length;return n?`The AI is writing… ${n} card line${n>1?'s':''} so far`:'The AI is thinking…'};
-async function fxSimAsk(id){const s=simGet(id);if(!s)return;if(!(await ask(s.note?'Ask the AI to explain this matchup?\n\nIts answer replaces the current note.':'Ask the AI to explain this matchup?\n\nIts answer is saved as the note.')))return;toast('Asking the AI…');try{s.note=(await fxCallAI(fxSimPrompt(s))).trim();V.simOpen=id;save();render();toast('Commentary added')}catch(e){toast(String(e&&e.message||e).slice(0,140))}}
 
 /* ---------- card prices (Scryfall, USD) and collection sorting ---------- */
 const fxMoney=v=>'$'+(Math.round(v*100)/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -704,12 +560,14 @@ function fxPriceRow(c){if(!c||!findCard(c.name))return '';if(!c.price&&!fxHasCop
   return `<div class="kv"><span>Price ${at}</span><b>${each} each${c.qty>1&&!wait.length?` · ${fxMoney(fxVal(c))} total`:''}</b></div>${wait.length?note(wait.length):''}`}
 const fxTotalTile=()=>{const v=sum(D.cards,fxVal);return v?`<div title="Estimated from TCGdex market prices — only cards with verified artwork are counted"><b>${fxMoney(v)}</b>est. value</div>`:''};
 const fxDeckValue=d=>{const v=sum(d.cards,e=>e.qty*fxEach(findCard(e.name)));return v?`<span>Value ${fxMoney(v)}</span>`:''};
-const FXSORT=[['','Sort: original order'],['new','Sort: newest added first'],['az','Sort: name A → Z'],['za','Sort: name Z → A'],['qty','Sort: most copies first'],['mvlo','Sort: mana value, low → high'],['mvhi','Sort: mana value, high → low'],['prhi','Sort: price, high → low'],['prlo','Sort: price, low → high'],['total','Sort: total value, high → low'],['type','Sort: card type'],['color','Sort: color']];
+const FXSORT=[['','Sort: original order'],['new','Sort: newest added first'],['az','Sort: name A → Z'],['za','Sort: name Z → A'],['qty','Sort: most copies first'],['hplo','Sort: HP, low → high'],['hphi','Sort: HP, high → low'],['dex','Sort: Pokédex number'],['setno','Sort: set and card number'],['prhi','Sort: price, high → low'],['prlo','Sort: price, low → high'],['total','Sort: total value, high → low'],['type','Sort: card type'],['color','Sort: Pokémon type']];
 const fxSortKey=()=>{if(V.sort==null){try{V.sort=localStorage.getItem('ptcg_sort_v1')||''}catch(e){V.sort=''}}return V.sort};
 const fxSortSel=()=>`<select id="fs" aria-label="Sort">${FXSORT.map(([k,l])=>`<option value="${k}" ${fxSortKey()===k?'selected':''}>${l}</option>`).join('')}</select>`;
 function fxSetSort(v){V.sort=v;try{localStorage.setItem('ptcg_sort_v1',v)}catch(e){}drawList(true)}
-function fxSort(cs){const k=fxSortKey(),mv=c=>parseFloat(c.cmc)||0,nm=(a,b)=>a.name.localeCompare(b.name);if(!k)return cs;const a=[...cs];
-  return k==='new'?a.reverse():k==='az'?a.sort(nm):k==='za'?a.sort((x,y)=>nm(y,x)):k==='qty'?a.sort((x,y)=>y.qty-x.qty||nm(x,y)):k==='mvlo'?a.sort((x,y)=>mv(x)-mv(y)||nm(x,y)):k==='mvhi'?a.sort((x,y)=>mv(y)-mv(x)||nm(x,y)):
+/* newest set first, when the set list is cached */
+const fxSetRank=c=>{try{const S=JSON.parse(localStorage.getItem(TCG_SETS_KEY)||'null');return S&&c.set&&S.order[c.set]!=null?S.order[c.set]:-1}catch(e){return -1}};
+function fxSort(cs){const k=fxSortKey(),mv=c=>parseFloat(c.hp)||0,nm=(a,b)=>a.name.localeCompare(b.name);if(!k)return cs;const a=[...cs];
+  return k==='new'?a.reverse():k==='az'?a.sort(nm):k==='za'?a.sort((x,y)=>nm(y,x)):k==='qty'?a.sort((x,y)=>y.qty-x.qty||nm(x,y)):k==='hplo'?a.sort((x,y)=>mv(x)-mv(y)||nm(x,y)):k==='hphi'?a.sort((x,y)=>mv(y)-mv(x)||nm(x,y)):k==='dex'?a.sort((x,y)=>(+x.dex||1e4)-(+y.dex||1e4)||nm(x,y)):k==='setno'?a.sort((x,y)=>fxSetRank(y)-fxSetRank(x)||String(x.set||'').localeCompare(String(y.set||''))||(parseInt(x.cn)||1e4)-(parseInt(y.cn)||1e4)||nm(x,y)):
     k==='prhi'?a.sort((x,y)=>fxEachAll(y)-fxEachAll(x)||nm(x,y)):k==='prlo'?a.sort((x,y)=>(fxEachAll(x)||1e9)-(fxEachAll(y)||1e9)||nm(x,y)):k==='total'?a.sort((x,y)=>fxValAll(y)-fxValAll(x)||nm(x,y)):k==='type'?a.sort((x,y)=>String(x.type).localeCompare(String(y.type))||nm(x,y)):a.sort((x,y)=>String(x.colors).localeCompare(String(y.colors))||nm(x,y))}
 const fxBadge=c=>'×'+c.qty+(/^(prhi|prlo|total)$/.test(fxSortKey())&&fxValAll(c)?' · '+fxMoney(V.sort==='total'?fxValAll(c):fxEachAll(c)):'');
 
@@ -730,7 +588,7 @@ function fxIdentity(name){if(!D.uid){D.uid=fxUuid();D.created=D.created||today()
 function fxInitId(){D.friends=D.friends||[];if(!D.uid&&(D.cards.length||D.decks.length))fxIdentity();else if(D.uid&&!D.keys)fxKeys()}
 function fxWelcome(){if(D.uid||D.cards.length||D.decks.length||V.noWelcome)return false;$('#nav').innerHTML='';
   $('#main').innerHTML=`<div style="max-width:460px;margin:6vh auto 0;text-align:center"><img src="icons/icon-192.png" alt="" style="width:96px;height:96px;border-radius:22px"><h2>Welcome to PokeDeckMaster</h2>
-  <p class="mut">Track your Magic cards and decks. Everything stays on this device — there is no account and no login.</p>
+  <p class="mut">Track your Pokémon cards and decks. Everything stays on this device — there is no account and no login.</p>
   <div class="f" style="text-align:left"><label>Name your collection</label><input id="wname" maxlength="40" placeholder="e.g. Nick’s collection"></div><br><button class="pri big" style="width:100%" onclick="fxStart()">Start my collection</button>
   <p class="mut" style="margin:18px 0 6px">Already have one?</p><label class="btn big" style="display:block">⬆ Restore my backup<input type="file" accept=".json,.sqlite,.db,application/json,application/octet-stream" hidden onchange="fxOpenFile(this.files[0],'restore');this.value=''"></label>
   <p><button style="background:none;border:0;text-decoration:underline;color:var(--mut)" onclick="V.noWelcome=1;render()">Just look around</button></p>
@@ -914,9 +772,17 @@ function fxShareDeck(i){const d=D.decks[i];fxAsk(`Share “${esc(d.name)}”`,'<
 /* plain deck list (the usual “4 Card name” format other apps read), side deck under “Sideboard” */
 function fxDeckText(d){const L=d.cards.filter(e=>fxMainQ(e)>0).map(e=>`${fxMainQ(e)} ${e.name}`),S=d.cards.filter(e=>e.side>0).map(e=>`${e.side} ${e.name}`);return L.join('\n')+(S.length?'\n\nSideboard\n'+S.join('\n'):'')}
 async function fxDeckTextCopy(i){const t=fxDeckText(D.decks[i]);try{await navigator.clipboard.writeText(t);toast('Deck list copied')}catch(e){openM(`<h3>Copy this list</h3><textarea rows="14" readonly style="width:100%">${esc(t)}</textarea>`)}}
-function fxCardObj(c,src,n,fin){const f=c.card_faces?.[0]||c,L={W:'White',U:'Blue',B:'Black',R:'Red',G:'Green'},ci=(c.color_identity||[]).map(x=>L[x]).join('/'),tl=c.type_line||f.type_line||'';
-  return {name:c.name,source:src,colors:ci||(/Land/.test(tl)?'Land':'Colorless'),cost:c.mana_cost||f.mana_cost||'None',cmc:String(c.cmc??0),type:catOf(c),subtype:(tl.split(' — ')[1]||'None'),power:f.power||'None',toughness:f.toughness||'None',
-    text:c.oracle_text||f.oracle_text||'',keywords:(c.keywords||[]).join(', ')||'None',legal:c.legalities?.commander==='banned'?'Restricted: Banned in Commander':'None (Sanctioned Legal)',qty:n,finish:fin||'Normal',status:'Added in app'}}
+/* A collection entry for a card from TCGdex (Scryfall-shaped by tcgdex.js). “colors” holds the Pokémon type(s), e.g. "Fire" or "Fire/Water". */
+function fxCardObj(c,src,n,fin){const tl=c.type_line||'';
+  const e={name:c.name,source:src,colors:'None',cost:'None',cmc:'0',type:catOf(c),subtype:(tl.split(' — ')[1]||'None'),power:'None',toughness:'None',
+    text:c.oracle_text||'',keywords:'None',legal:'None',qty:n,finish:fin||'Normal',status:'Added in app'};return fxPokeSet(e,c)}
+/* Pokémon details kept on a collection entry (refreshed with legality, see fetchLegal): HP, stage, what it evolves from, regulation mark, ACE SPEC, Radiant, retreat, rarity */
+function fxPokeSet(e,x){const p=x&&x.ptcg;if(!e||!p)return e;const st={Basic:'Basic',Stage1:'Stage 1',Stage2:'Stage 2'}[p.stage]||p.stage||'';
+  const names=(p.types||[]).filter(t=>N2L[t]);
+  Object.assign(e,{colors:names.length?names.join('/'):p.category==='Pokemon'?'Colorless':'None',type:catOf(x),
+    subtype:p.category==='Pokemon'?([st,p.suffix].filter(Boolean).join(' ')||'None'):p.category==='Trainer'?(p.trainerType||'None'):(p.energyType==='Normal'?'Basic':(p.energyType||'None')),
+    hp:p.hp??null,stage:st,evo:p.evolveFrom||'',reg:p.regulationMark||'',ace:/ACE SPEC/i.test(p.rarity||'')||undefined,radiant:/^Radiant /i.test(x.name)||undefined,retreat:p.retreat??null,dex:(p.dexId||[])[0]||null,pk:1});if(!e.scryId||e.scryId===x.id)Object.assign(e,{prar:p.rarity||'',setSize:p.setSize||e.setSize||null});
+  if(x.oracle_text)e.text=x.oracle_text;if(!e.ace)delete e.ace;if(!e.radiant)delete e.radiant;return e}
 /* An MtG DeckMaster file or deck link was opened here: explain, and point to the right app (owner request: “feels guided”).
    Links open on MtG DeckMaster's own deck page (which starts its Android app or its website); files can't be handed over, so it says how to open them there. */
 const FX_SIBLING={name:'MtG DeckMaster',what:'Magic: The Gathering cards',site:'https://dakeera.github.io/mtg-collection/',apk:'https://github.com/Dakeera/mtg-collection/releases/latest'};
@@ -944,12 +810,11 @@ async function fxLinkImport(o){toast('Looking the cards up…');const it=side=>(
   if(rec){await roOpen(rec.id);const i=D.decks.findIndex(d=>d.name===o.n);if(i>=0){V.view='decks';V.deck=i;render()}}}
 function fxCheckLink(){try{if(/#d=/.test(location.hash)){const h=location.hash;history.replaceState(history.state,'',location.pathname+location.search);fxOpenLink(h)}}catch(e){}}
 addEventListener('hashchange',()=>fxCheckLink());
-const fxRoDeckBtns=i=>RO?`<div class="row"><button class="pri" onclick="fxBuildPlan(${i})">🛠 Build this deck with my cards</button><button onclick="fxSimVs(${i})">⚔ Simulate vs my decks</button></div>`:'';
+const fxRoDeckBtns=i=>RO?`<div class="row"><button class="pri" onclick="fxBuildPlan(${i})">🛠 Build this deck with my cards</button></div>`:'';
 function fxCopyDeck(i){const d=D.decks[i],from=RO.name,base=fxDeckTitle(d);roExit();let nm=base,k=2;while(D.decks.some(x=>x.name.toLowerCase()===nm.toLowerCase()))nm=`${base} ${k++}`;
-  const cards=d.cards.map(e=>({name:(findCard(e.name)||e).name,qty:e.qty,finish:'Normal',...(e.side>0?{side:e.side}:{})})),own=cards.filter(e=>{const c=findCard(e.name);return c&&(c.type==='Basic Land'||c.qty>=e.qty)}).length;
+  const cards=d.cards.map(e=>({name:(findCard(e.name)||e).name,qty:e.qty,finish:'Normal',...(e.side>0?{side:e.side}:{})})),own=cards.filter(e=>{const c=findCard(e.name);return c&&(fxBasic(c)||c.qty>=e.qty)}).length;
   D.decks.push({name:nm,format:d.format||'Casual',sleeve:'',commander:d.commander||'',info:'Copied from '+from,cards,tokens:[]});save();V.view='decks';V.deck=D.decks.length-1;render();scrollTo(0,0);
   fxAsk('Deck copied to your decks',`<p>You own enough copies of <b>${own} of ${cards.length}</b> card titles in this deck.</p><p class="mut">Cards you don’t own are still on the list, so you can see what you’d need to get. No cards were added to your collection.</p>`,[{t:'Done',cls:'pri'}])}
-function fxSimVs(i){const id=RO.id;roExit();V.view='more';V.sub='matchups';V.simB=`o:${id}:${i}`;render();scrollTo(0,0)}
 function fxProfileView(){if(!D.uid)return `<p class="mut">You’re just looking around, so this app has no collection yet.</p><div class="f"><label>Name your collection</label><input id="wname" maxlength="40" placeholder="e.g. Nick’s collection"></div><div class="row"><button class="pri" onclick="fxStart()">Start my collection</button><label class="btn">⬆ Restore my backup<input type="file" hidden onchange="fxOpenFile(this.files[0],'restore');this.value=''"></label></div>`;
   const v=sum(D.cards,fxVal),kv=(a,b)=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`;
   return `<div class="sec"><div class="f" style="margin-bottom:10px"><label>Collection name</label><input value="${esc(D.owner||'')}" maxlength="40" placeholder="e.g. Nick’s collection" onchange="fxRename(this.value)"></div>
@@ -971,19 +836,19 @@ async function fxBuilder(first,mode){const i=V.deck,d=D.decks[i];if(RO||!d)retur
   if(first){fxDraft(i);V.dedit=i;V.bside=mode==='side'&&fxSideOK(d);const F=dfmt(d.format);if(F&&F.leg){const need=D.cards.filter(c=>isReal(c)&&!c.leg&&!c.legMiss);if(need.length&&!(await ensureLegal(need))){d.legPending=true;save();render();toast('Offline — rule warnings are incomplete until the cards are checked')}}V.bq='';V.bt='';V.bc='';V.bfree=false;V.bown=true;V.bsrc=V.bsrc||'';const types=[...new Set(D.cards.filter(isReal).map(c=>c.type))].sort();
     openM(`<h3>Add cards to ${esc(d.name)}</h3><div id="bhead" class="sec" style="position:sticky;top:0;z-index:2"></div>${fxSideOK(d)?`<div class="chips" id="bmode" style="margin:0 0 8px"></div>`:''}
     <input id="bq" type="search" placeholder="Search name or rules text…" style="width:100%" oninput="V.bq=this.value;fxBuilder()">
-    <div class="brow" style="margin:8px 0"><select onchange="V.bt=this.value;fxBuilder()"><option value="">All types</option>${types.map(x=>`<option>${esc(x)}</option>`).join('')}</select><select onchange="V.bc=this.value;fxBuilder()"><option value="">All colors</option>${['White','Blue','Black','Red','Green','Colorless','Land'].map(x=>`<option>${x}</option>`).join('')}</select></div>
+    <div class="brow" style="margin:8px 0"><select onchange="V.bt=this.value;fxBuilder()"><option value="">All types</option>${types.map(x=>`<option>${esc(x)}</option>`).join('')}</select><select onchange="V.bc=this.value;fxBuilder()"><option value="">All Pokémon types</option>${CLR.map(x=>`<option>${CLRN[x]}</option>`).join('')}</select></div>
     <label style="margin:0 0 4px"><input type="checkbox" onchange="V.bfree=this.checked;fxBuilder()">Only show cards with a copy that isn’t in another deck</label>
     <label style="margin:0 0 8px"><input type="checkbox" checked onchange="V.bown=this.checked;fxBuilder()">Only add cards that are in my collection</label>
-    <div id="bnew" class="sec" hidden><p class="mut" style="margin:0 0 6px">Cards you don’t own yet (e.g. you bought the whole deck) are searched on Scryfall. Adding one puts it in your collection <b>and</b> in this deck.</p><label style="margin:0">New cards are pulled from</label><input id="bsrc" list="bsrcl" placeholder="e.g. Singles Orders or the deck you bought" value="${esc(V.bsrc)}" oninput="V.bsrc=this.value"><datalist id="bsrcl">${allSources().filter(s=>!isCustomSrc(s)).map(s=>`<option value="${esc(s)}">`).join('')}</datalist></div><div id="bres"></div><div id="bscry"></div><div class="row"><button class="pri" onclick="closeM()">Done</button></div>`)}
+    <div id="bnew" class="sec" hidden><p class="mut" style="margin:0 0 6px">Cards you don’t own yet (e.g. you bought the whole deck) are searched on TCGdex. Adding one puts it in your collection <b>and</b> in this deck.</p><label style="margin:0">New cards are pulled from</label><input id="bsrc" list="bsrcl" placeholder="e.g. Singles Orders or the deck you bought" value="${esc(V.bsrc)}" oninput="V.bsrc=this.value"><datalist id="bsrcl">${allSources().filter(s=>!isCustomSrc(s)).map(s=>`<option value="${esc(s)}">`).join('')}</datalist></div><div id="bres"></div><div id="bscry"></div><div class="row"><button class="pri" onclick="closeM()">Done</button></div>`)}
   const el=document.getElementById('bres');if(!el)return;const q=(V.bq||'').toLowerCase(),dl=fxDeckCards(i),inDeck=n=>sum(dl.filter(e=>norm(e.name)===norm(n))),inPart=n=>sum(dl.filter(e=>norm(e.name)===norm(n)),e=>V.bside?(e.side||0):fxMainQ(e)),t=target(d),n=fxMainN(dl),sn=fxSideN(dl),F=dfmt(d.format),cmdC=d.commander&&findCard(d.commander);
   {const bm=document.getElementById('bmode');if(bm)bm.innerHTML=`<span class="mut" style="font-size:13px;margin-right:4px">Adding to:</span><button class="${V.bside?'':'on'}" onclick="V.bside=false;fxBuilder()">Deck (sleeved)</button><button class="${V.bside?'on':''}" onclick="V.bside=true;fxBuilder()">Side deck</button>`}
   document.getElementById('bhead').innerHTML=`<b>${n}${t?' / '+t:''} cards</b> in this ${F?esc(F.k)+' ':''}deck${fxSideOK(d)||sn?` · <b>${sn}/${FXSIDEMAX}</b> side`:''}${fxDraftDirty()?' <span class="dl">· not saved yet</span>':''}${t&&n>=t?` <span style="color:#f39c12">· ${n>t?'over the limit':'full'}</span>`:''}${d.override?' <span style="color:#ff6b6b">· ⛔ override on</span>':''}<br><span class="mut" style="font-size:12px">Tap + or − as much as you like. Nothing is saved until you tap “Done · review” on the deck.</span>`;
-  const list=D.cards.filter(c=>isReal(c)&&(!q||c.name.toLowerCase().includes(q)||String(c.text||'').toLowerCase().includes(q))&&(!V.bt||c.type===V.bt)&&(!V.bc||String(c.colors).includes(V.bc))&&(!V.bfree||freeCopies(c)>0||inDeck(c.name)>0)).sort((a,b)=>(inDeck(b.name)>0)-(inDeck(a.name)>0)||a.name.localeCompare(b.name));
+  const list=D.cards.filter(c=>isReal(c)&&(!q||c.name.toLowerCase().includes(q)||String(c.text||'').toLowerCase().includes(q))&&(!V.bt||c.type===V.bt)&&(!V.bc||String(c.colors).split('/').includes(V.bc))&&(!V.bfree||freeCopies(c)>0||inDeck(c.name)>0)).sort((a,b)=>(inDeck(b.name)>0)-(inDeck(a.name)>0)||a.name.localeCompare(b.name));
   FXB=list.slice(0,60).map(c=>c.name);
   {const bn=document.getElementById('bnew');if(bn)bn.hidden=!!V.bown;fxBScry(q)}
   el.innerHTML=list.slice(0,60).map((c,k)=>{const u=usage(c.name).filter(x=>x.d!==d),fr=freeCopies(c),have=inPart(c.name);
     const iss=fxCardIssues(c,inDeck(c.name),F,cmdC);
-    return `<div class="res" style="cursor:default;flex-wrap:wrap"><span style="flex:1;min-width:0">${esc(c.name)} ${costHtml(c.cost)}${iss.length?` <button class="isb" onclick="this.closest('.res').querySelector('.isd').hidden^=1">⚠ ${esc(iss[0].title)}${iss.length>1?' +'+(iss.length-1):''}</button>`:''}<br><span class="mut" style="font-size:12px">${esc(c.type)} · own ${c.qty} · ${c.type==='Basic Land'?'basic land':fr>0?fr+' free':'<b style="color:#f39c12">none free</b>'}${u.length?' · in '+esc(u.map(x=>x.d.name).join(', ')):''}</span></span>
+    return `<div class="res" style="cursor:default;flex-wrap:wrap"><span style="flex:1;min-width:0">${esc(c.name)}${iss.length?` <button class="isb" onclick="this.closest('.res').querySelector('.isd').hidden^=1">⚠ ${esc(iss[0].title)}${iss.length>1?' +'+(iss.length-1):''}</button>`:''}<br><span class="mut" style="font-size:12px">${esc(c.type)} · own ${c.qty} · ${fxBasic(c)?'basic Energy':fr>0?fr+' free':'<b style="color:#f39c12">none free</b>'}${u.length?' · in '+esc(u.map(x=>x.d.name).join(', ')):''}</span></span>
     <span style="display:flex;align-items:center;gap:8px;flex:0 0 auto"><button style="padding:6px 12px" onclick="fxBAdd(${k},-1)" ${have?'':'disabled'}>−</button><b style="min-width:22px;text-align:center">${have}</b><button class="pri" style="padding:6px 12px" onclick="fxBAdd(${k},1)">+</button></span>${iss.length?`<div class="isd" hidden>${iss.map(x=>`<p><b>${esc(x.title)}.</b> ${esc(x.msg)}</p>`).join('')}<p class="mut">You can still add it — this is just so you know.</p></div>`:''}</div>`}).join('')+(list.length>60?`<p class="mut">Showing 60 of ${list.length} — search or filter to narrow it down.</p>`:'')||`<p class="mut">${V.bown?'No cards match.':'None of your cards match.'}</p>`}
 async function fxBAdd(k,dl){const n=FXB[k];if(n==null)return;const y=document.getElementById('modal').scrollTop;fxDraftChg(V.deck,n,dl,true,!!V.bside);document.getElementById('modal').scrollTop=y}
 /* Builder with “Only add cards that are in my collection” switched off: search Scryfall for cards you don't own and add them to the collection + this deck */
@@ -1003,7 +868,7 @@ async function fxBNew(k){const c=(BSC.list||[])[k],d=D.decks[V.deck];if(!c||!d)r
   fxAddCard(c,q,'Normal',src,'','Added while building '+d.name);V.bsrc=src;{const bi=document.getElementById('bsrc');if(bi)bi.value=src}IDX=null;saveArt();save();BSC.list=BSC.list.filter(x=>x!==c);
   const y=document.getElementById('modal').scrollTop;fxDraftChg(V.deck,c.name,q,true,!!V.bside);document.getElementById('modal').scrollTop=y;toast(`${q}× ${c.name} added to your collection`)}
 function fxDeckEdit(i){const d=D.decks[i];openM(`<h3>Edit deck details</h3><div class="f"><label>Name</label><input id="en" value="${esc(d.name)}"><label>Format</label><select id="ef">${fmtOptions(dfmt(d.format)?d.format:'Casual')}</select>
-  <label>Commander (optional)</label><input id="ec" list="ecl" value="${esc(d.commander||'')}"><datalist id="ecl">${fxDeckCards(i).map(e=>`<option value="${esc(e.name)}">`).join('')}</datalist>
+  <input id="ec" type="hidden" value="">
   <label>Sleeves <span id="sl" class="mut"></span></label><label style="margin:2px 0 4px;font-weight:400"><input type="checkbox" id="nsa" onchange="NSA=this.checked;sleeveOpts(window.FXCUR)">Auto-select from available sleeves</label><div class="swr" id="ns"></div></div><br><div class="row"><button onclick="closeM()">Cancel</button><button class="pri" onclick="fxDeckEditSave(${i})">Save details</button></div>`);
   const cur=sleeveOf(d);window.FXCUR=cur?cur.color:'';NSA=false;NSV=window.FXCUR;$('#ef').onchange=()=>sleeveOpts(window.FXCUR);sleeveOpts(window.FXCUR)}
 async function fxDeckEditSave(i){const d=D.decks[i],name=$('#en').value.trim(),old=d.name;if(!name)return toast('Give the deck a name');if(D.decks.some((x,k)=>k!==i&&x.name.toLowerCase()===name.toLowerCase()))return toast('Another deck already has that name');if(!(await ask(`Save the changes to “${old}”?`)))return;
@@ -1014,8 +879,8 @@ async function fxDeckEditSave(i){const d=D.decks[i],name=$('#en').value.trim(),o
   save();fxOverrideAuto(i);closeM();render();toast('Deck details saved')}
 
 /* ---------- Add card tab: type several card names at once ---------- */
-const fxQuickAdd=()=>`<div class="sec" style="margin-top:22px"><h4>Add several cards at once</h4><div class="f"><textarea id="qadd" rows="3" placeholder="Sol Ring, Llanowar Elves, 4 Lightning Bolt" oninput="V.qadd=this.value">${esc(V.qadd||'')}</textarea></div>
-  <p class="mut" style="font-size:12px;margin:6px 0">Type the card names with a comma between each one. Don’t use commas inside a card’s name — they are only for separating cards. Put a number in front for more than one copy (“4 Lightning Bolt”). You’ll see a preview before anything is added.</p><div class="row"><button class="pri" onclick="fxQuickGo()">Look up these cards</button></div></div>`;
+const fxQuickAdd=()=>`<div class="sec" style="margin-top:22px"><h4>Add several cards at once</h4><div class="f"><textarea id="qadd" rows="3" placeholder="Pikachu ex, Iono, 4 Rare Candy" oninput="V.qadd=this.value">${esc(V.qadd||'')}</textarea></div>
+  <p class="mut" style="font-size:12px;margin:6px 0">Type the card names with a comma between each one. Don’t use commas inside a card’s name — they are only for separating cards. Put a number in front for more than one copy (“4 Rare Candy”). You’ll see a preview before anything is added.</p><div class="row"><button class="pri" onclick="fxQuickGo()">Look up these cards</button></div></div>`;
 function fxQuickGo(){const txt=(document.getElementById('qadd').value||'').trim();if(!txt)return toast('Type one or more card names first');const items=fxParseList(txt.split(/[,\n]+/).map(x=>x.trim()).filter(Boolean).join('\n'));if(!items.length)return toast('I couldn’t find any card names in that');
   V.qadd=txt;IMP.qa=true;fxImpStart(items,'collection')}
 
@@ -1037,7 +902,7 @@ function fxSrcPick(kind,x){const q=SQ();if(kind==='new'){q.newSrc=x;const i=docu
 /* ---------- Verified artwork: one helper for every way a printing gets confirmed (gold ✓) ---------- */
 function fxVerifyPrint(name,p,why,quiet){const e=findCard(name);if(!e||!p||RO)return false;if(/Pulled from/.test(why||'')&&(e.noAuto||fxCopyList(e).some(Boolean)))return false;const vb=true;
   logEdit(e.name,'Printing',e.set?`${e.setName} #${e.cn}${e.verified?' ✓':''}`:'(not set)',`${p.set_name} #${p.collector_number} ✓${why?' ('+why+')':''}`);
-  Object.assign(e,{art:sImg(p),art2:sImg2(p),set:p.set,setName:p.set_name,cn:p.collector_number,scryId:p.id,verified:vb});e.price=null;e.priceAt='';fxSetPrice(e,p);
+  Object.assign(e,{art:sImg(p),art2:sImg2(p),set:p.set,setName:p.set_name,cn:p.collector_number,scryId:p.id,verified:vb},fxRar(p));e.price=null;e.priceAt='';fxSetPrice(e,p);
   ART[e.name]=sImg(p)||ART[e.name]||'';ART2[e.name]=sImg2(p)||'';if(!quiet){saveArt();save()}return true}
 const fxPrintsUrl=n=>'https://api.scryfall.com/cards/search?order=released&unique=prints&include_extras=true&q='+encodeURIComponent('!"'+front(n)+'"');
 
@@ -1093,7 +958,7 @@ function fxVerStop(){const n=IMP.vdone||0,src=IMP.vsrc;
 let FXFIT=null;
 async function fxSrcFit(){if(FXFIT&&FXFIT.busy)return;if(!navigator.onLine&&!FXFIT)return toast('You’re offline — try again when connected');
   FXFIT={busy:true,msg:'Loading the set list…',out:[],names:{}};render();const say=t=>{FXFIT.msg=t;const e=document.getElementById('fitmsg');if(e)e.textContent=t};
-  const S=await fxSets();if(!S){FXFIT={busy:false,err:'Couldn’t load the WotC set list — try again when online.',out:[]};return render()}
+  const S=await fxSets();if(!S){FXFIT={busy:false,err:'Couldn’t load the card set list — try again when online.',out:[]};return render()}
   const by=new Map();D.cards.filter(c=>isReal(c)&&!c.custom&&!fxBasic(c)).forEach(c=>cardSources(c).forEach(s=>{const set=fxSetIn(s,S);if(!set)return;if(!by.has(set.c))by.set(set.c,{set,L:[]});by.get(set.c).L.push({c,s})}));
   let i=0,miss=0;for(const [code,{set,L}] of by){say(`Checking ${set.n} (${++i} of ${by.size})…`);
     const codes=[...new Set([code,set.p,...S.s.filter(x=>x.p===code).map(x=>x.c),'spg'].filter(Boolean))];
@@ -1107,7 +972,7 @@ function fxSrcFitView(){const F=FXFIT;let b='';
   else if(F&&F.err)b=`<p class="mut" style="color:#f39c12">${esc(F.err)}</p>`;
   else if(F&&F.done){const L=F.out.filter(x=>findCard(x.n)&&cardSources(findCard(x.n)).includes(x.s)&&!(findCard(x.n).srcOk||{})[x.s]);
     b=(L.length?`<p class="mut" style="margin:4px 0">${fxPl(L.length,'card')} ${L.length===1?'isn’t':'aren’t'} printed in the set of ${L.length===1?'its':'their'} “Pulled from”. The name is probably wrong (the real card from that pack has another name), or the “Pulled from” is.</p>`+L.map(x=>`<div class="kv" style="align-items:flex-start;flex-wrap:wrap;gap:6px"><span><b>${esc(x.n)}</b><br><span class="mut" style="font-size:12px;font-weight:400">Pulled from: ${esc(x.s)} · not in ${esc(x.set)}</span></span><span style="display:flex;gap:6px;flex-wrap:wrap"><button style="padding:6px 10px" onclick="fxFitFix(${esc(JSON.stringify(x.n))},${esc(JSON.stringify(x.code))})">Find the right card</button><button style="padding:6px 10px" onclick="showCard(${esc(JSON.stringify(x.n))})">Open</button><button style="padding:6px 10px" onclick="fxFitKeep(${esc(JSON.stringify(x.n))},${esc(JSON.stringify(x.s))})">It’s right</button></span></div>`).join(''):`<p class="mut">✓ Every card fits the set of its “Pulled from”.</p>`)+(F.miss?`<p class="mut" style="font-size:12px">${F.miss} set(s) couldn’t be checked (offline?).</p>`:'')}
-  return `<div class="sec"><h4>Cards that don’t fit their “Pulled from”</h4><p class="mut" style="margin:4px 0">Checks every card that came from a WotC product (booster, bundle, precon…) against that set’s card list.</p>${b}<button ${F&&F.busy?'disabled':''} onclick="fxSrcFit()">🔎 ${F&&F.done?'Check again':'Check my cards'}</button></div>`}
+  return `<div class="sec"><h4>Cards that don’t fit their “Pulled from”</h4><p class="mut" style="margin:4px 0">Checks every card that came from a sealed product (booster, bundle, precon…) against that set’s card list.</p>${b}<button ${F&&F.busy?'disabled':''} onclick="fxSrcFit()">🔎 ${F&&F.done?'Check again':'Check my cards'}</button></div>`}
 async function fxFitKeep(n,s){const c=findCard(n);if(!c)return;if(!(await ask(`Keep ${c.name} as pulled from “${s}”?\n\nIt won’t be listed here again for that source.`)))return;c.srcOk=c.srcOk||{};c.srcOk[s]=1;logEdit(c.name,'Pulled from check',s,'kept (not in that set)');save();render()}
 function fxFitFix(n,code){const e=findCard(n);if(!e)return;const L=(FXFIT&&FXFIT.names[code])||[];window.FXUNK={name:e.name,done:()=>{closeM();render()},opts:[]};
   openM(`<h3>Which card is “${esc(e.name)}” really?</h3><p class="mut">Type the name printed on the card. Suggestions come from the set of its “Pulled from”. Choosing one updates your existing card — quantity, sources and decks are kept, no duplicate is created.</p>
@@ -1134,7 +999,7 @@ function fxMissArtView(){const G=fxMissArt(),isD=k=>k.startsWith(FXDECKPFX),ks=O
   <button class="pri" onclick="V.maOpen=!V.maOpen;render()">🎨 ${V.maOpen?'Hide the list':'Resolve missing artwork'}</button>
   ${V.maOpen?ks.map(s=>`<div class="sec" style="margin:8px 0${isD(s)?';border-left:3px solid var(--gold)':''}"><div class="row" style="align-items:center"><span style="flex:1"><b>${isD(s)?'🃏 ':''}${esc(s)}</b> <span class="mut">· ${fxPl(G[s].length,'card')}</span></span><button class="pri" style="flex:0 0 auto" onclick="fxMissArtGo(${esc(JSON.stringify(s))})">Start</button></div>
     <details><summary class="mut" style="font-size:13px">${isD(s)?'Cards in this deck':'Cards pulled from here'}</summary><div style="font-size:13px;margin-top:4px">${G[s].map(({c,n})=>{const o=ks.filter(x=>x!==s&&G[x].some(y=>y.c===c));return `${cl(c.name)} <span class="mut">· ${n} ${n===1?'copy':'copies'} to check here (${fxUnverifiedCopies(c)} of ${c.qty} not verified)${o.length?' · also in '+esc(o.join(', ')):''}</span>`}).join('<br>')}</div></details></div>`).join(''):''}`
-  :'<p class="mut" style="margin:4px 0">✓ Every card’s artwork is verified (basic lands and custom cards don’t need it).</p>'}</div>`}
+  :'<p class="mut" style="margin:4px 0">✓ Every card’s artwork is verified (basic Energy and custom cards don’t need it).</p>'}</div>`}
 function fxMissArtGo(s){const L=(fxMissArt()[s]||[]);if(!L.length)return toast('Nothing left to verify there');
   Object.assign(IMP,{stage:'pick',kind:'verify',vid:null,vsrc:s,qa:false,pi:0,vdone:0,items:L.map(({c,n})=>{const u=fxUnverifiedCopies(c);return {name:c.name,qty:c.qty,sid:c.scryId||'',stub:true,vmax:u,vq:n<u?n:0,cap:Math.min(n,u),src:s,card:{name:c.name,id:c.scryId||'',finishes:['nonfoil'],prints_search_uri:fxPrintsUrl(c.name)}}})});
   go('more');V.sub='import';render();scrollTo(0,0)}
@@ -1171,7 +1036,7 @@ async function fxOneCheck(names){if(RO||!navigator.onLine)return;let n=0;for(con
   if(n){saveArt();save();render();toast(`✓ ${fxPl(n,'card')} verified automatically — only one printing exists`)}}
 /* what comes in a sealed precon: the regular card, not the display/thick commander or collector-booster variants */
 const fxPreconPrint=p=>!p.promo&&!(p.promo_types||[]).some(t=>/thick|serialized|surgefoil|galaxyfoil|textured|halofoil|confettifoil|raisedfoil/.test(t))&&!(p.frame_effects||[]).some(f=>/extendedart|showcase|inverted|etched/.test(f))&&p.border_color!=='borderless'&&!p.full_art;
-function fxSrcPrint(prints,src,set){if(!set)return {why:'no WotC set found for “'+src+'”'};let c=prints.filter(p=>p.set===set.c);if(!c.length)return {why:`no printing in ${set.n} (“${src}”)`};
+function fxSrcPrint(prints,src,set){if(!set)return {why:'no card set found for “'+src+'”'};let c=prints.filter(p=>p.set===set.c);if(!c.length)return {why:`no printing in ${set.n} (“${src}”)`};
   if(c.length>1&&/booster|bundle|prerelease|pack/i.test(src)){const b=c.filter(p=>p.booster);if(b.length)c=b}
   if(c.length>1&&(set.t==='commander'||fxIsCmdSrc(src))){const b=c.filter(fxPreconPrint);if(b.length)c=b}
   return c.length===1?{p:c[0]}:{why:`${c.length} printings in ${set.n}`}}
@@ -1192,7 +1057,7 @@ async function fxSrcVerify(auto){if(SV.running||RO)return;if(!navigator.onLine){
     if(bad||ids.size!==1){SV.unsure.push([c.name,bad?bad.why:'its “Pulled from” entries point to different printings']);continue}
     SV.cand.push({name:c.name,p:res[0].p,src:srcs.join(', ')})}
   SV.running=false;const C=SV.cand;if(one){saveArt();save()}
-  SV.msg=stopped?`Paused — Scryfall stopped answering (or you went offline). Tap the button to carry on; cards already checked are remembered for 24 hours.`:`Checked: ${fxPl(C.length,'card')} can be verified from their “Pulled from”, ${SV.unsure.length} left for you to check.`;render();
+  SV.msg=stopped?`Paused — TCGdex stopped answering (or you went offline). Tap the button to carry on; cards already checked are remembered for 24 hours.`:`Checked: ${fxPl(C.length,'card')} can be verified from their “Pulled from”, ${SV.unsure.length} left for you to check.`;render();
   if(!C.length){if(!stopped){D.srcv4=today();save()}if(!auto||one)toast(stopped?'Verification paused — TCGdex stopped answering':one?`✓ Artwork verified for ${fxPl(one,'card')} with only one printing`:'No cards could be verified from their “Pulled from”');return}
   /* owner's choice: a card whose pull sources all point to exactly ONE printing is verified automatically (every copy); anything uncertain stays for the user */
   C.forEach(x=>{const e=findCard(x.name);if(!e||e.noAuto||fxCopyList(e).some(Boolean))return;/* never touches a card with ANY verified copy */
@@ -1257,7 +1122,8 @@ async function fxCdbDownload(){if(CDB_RUN)return;const run=CDB_RUN={stop:false,d
       throw new Error(`that wasn’t the full card list — got ${run.done} entries, ${fxMB(run.bytes)} from ${String(r.url||dl).replace(/^https:\/\//,'').slice(0,70)} (${r.headers.get('content-type')||'?'}): “${head.replace(/\s+/g,' ').slice(0,110)}”`)}
     fxCdbSetMeta({on:true,at:today(),n:run.done,bytes:run.bytes});CDB_RUN=null;render();toast(`✓ Offline card database ready — ${run.done} cards`)}
   catch(e){CDB_RUN=null;const m=fxCdbMeta();if(m&&m.on)fxCdbSetMeta({on:true,err:String(e.message||e)});render();if(String(e.message)!=='stopped')toast('Couldn’t download the card database: '+String(e.message||e).slice(0,80))}}
-function fxCdbView(){const m=fxCdbMeta()||{},on=!!m.on,run=CDB_RUN;
+function fxCdbView(){return ''; /* TCGdex has no bulk download, so the offline card database isn't offered */
+  const m=fxCdbMeta()||{},on=!!m.on,run=CDB_RUN;
   return `<div class="sec"><h4>Offline card database</h4><p class="mut" style="margin:4px 0">Optional. Downloads Scryfall’s full card list (about 150 MB, once) so card names, details and name suggestions still work without internet. Off by default; turning it off deletes the download. Never part of your backups.</p>
   <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" ${on?'checked':''} ${run?'disabled':''} onchange="fxCdbToggle(this.checked)"> Keep an offline card database on this device</label>
   ${run?`<p id="cdbmsg" class="mut">${esc(run.msg||'Starting…')}</p>`:on?(m.at?`<div class="kv"><span>Downloaded</span><b>${esc(m.at)} · ${m.n} cards</b></div><div class="row"><button onclick="fxCdbUpdate()">Update now</button></div>`:`<p class="mut">${m.err?'Last download failed: '+esc(m.err)+'. ':''}Not downloaded yet.</p><div class="row"><button onclick="fxCdbUpdate()">Download now</button></div>`):''}</div>`}
@@ -1322,7 +1188,7 @@ async function fxSrcRenGo(old){const v=String(($('#srnew')||{}).value||'').trim(
 
 /* ---------- Tidy up “Pulled from” names to the official WotC set names, keeping each box/pack number ---------- */
 let TS={running:false,msg:'',rows:null,S:null};
-const FXPRODS=['play booster','draft booster','set booster','collector booster','jumpstart booster','booster box','booster pack','bundle box','gift bundle','bundle','prerelease kit','prerelease pack','prerelease','commander deck','precon','starter kit','starter deck','beginner box','scene box','challenger deck','planeswalker deck','theme deck','intro pack'];
+const FXPRODS=['pokemon center elite trainer box','elite trainer box','etb','booster bundle','booster box','booster display','booster pack','sleeved booster','build & battle box','build & battle','prerelease kit','prerelease pack','prerelease','ultra-premium collection','premium collection','special collection','poster collection','binder collection','collection box','mini tin','tin','3-pack blister','blister','checklane','league battle deck','battle deck','theme deck','starter deck','trainer toolkit','gift bundle','surprise box'];
 const fxTitle=s=>s.replace(/\b[a-z]/g,m=>m.toUpperCase());
 function fxTidyName(src,set,S){let rest=String(src).trim(),num='';const m=rest.match(/^(.*?)\s+(\d+)(\s*\(.*\))?$/);if(m){rest=m[1];num=' '+m[2]+(m[3]||'')}
   let prod='';for(const p of FXPRODS){const re=new RegExp('\\b'+p+'\\b','i');if(re.test(rest)){prod=p;rest=rest.replace(re,' ');break}}
@@ -1342,12 +1208,12 @@ async function fxTidyScan(){if(TS.running||SV.running||RO)return;if(!navigator.o
 function fxTidyOpen(){const R=TS.rows||[],ch=R.filter(r=>r.set),no=R.filter(r=>!r.set);
   if(!R.length)return toast('✓ Every “Pulled from” name already uses the official set name');
   const row=(r)=>{const i=R.indexOf(r);return `<div class="sec" style="margin:6px 0;padding:8px 10px"><label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input type="checkbox" ${r.on?'checked':''} onchange="TS.rows[${i}].on=this.checked" style="margin-top:3px"><span style="flex:1"><span class="mut" style="font-size:12px">Now:</span> ${esc(r.old)} <span class="mut" style="font-size:12px">· ${fxPl(sum(D.cards.filter(c=>cardSources(c).includes(r.old))),'card')}</span></span></label>
-    <div class="f" style="margin:6px 0 0"><label style="font-size:12px">WotC set</label><input list="tsets" value="${esc(r.set)}" placeholder="Pick the set (optional)" onchange="fxTidySet(${i},this.value)"></div>
+    <div class="f" style="margin:6px 0 0"><label style="font-size:12px">Card set</label><input list="tsets" value="${esc(r.set)}" placeholder="Pick the set (optional)" onchange="fxTidySet(${i},this.value)"></div>
     <div class="f" style="margin:6px 0 0"><label style="font-size:12px">New name</label><textarea id="tsn${i}" rows="2" style="resize:none;width:100%;box-sizing:border-box" placeholder="—" oninput="TS.rows[${i}].neu=this.value.trim();TS.rows[${i}].on=!!this.value.trim();this.closest('.sec').querySelector('input[type=checkbox]').checked=TS.rows[${i}].on">${esc(r.neu)}</textarea></div>
     ${r.merge?`<p class="mut" style="font-size:12px;margin:4px 0 0">⚠ “${esc(r.neu)}” already exists — ticking this joins the two into one. Leave it unticked or change the name if they’re different boxes.</p>`:''}</div>`};
-  openM(`<h3>🏷 Tidy up “Pulled from” names</h3><p class="mut">Suggested official WotC set names for your “Pulled from” entries. The number you gave each box or pack stays exactly the same. Untick anything you want to keep as it is, or edit the new name.</p>
+  openM(`<h3>🏷 Tidy up “Pulled from” names</h3><p class="mut">Suggested official set names for your “Pulled from” entries. The number you gave each box or pack stays exactly the same. Untick anything you want to keep as it is, or edit the new name.</p>
     ${ch.length?`<h4 style="margin:12px 0 4px">Suggested (${ch.length})</h4>${ch.map(row).join('')}`:''}
-    ${no.length?`<details style="margin-top:10px"><summary>No WotC set found (${no.length}) — pick one if it is a set</summary>${no.map(row).join('')}</details>`:''}
+    ${no.length?`<details style="margin-top:10px"><summary>No set found (${no.length}) — pick one if it is a set</summary>${no.map(row).join('')}</details>`:''}
     <datalist id="tsets">${TS.S.s.map(x=>`<option value="${esc(x.n)}">`).join('')}</datalist>
     <div class="row" style="margin-top:12px"><button class="pri" onclick="fxTidyApply()">Rename ticked names</button><button onclick="closeM()">Cancel</button></div>`)}
 function fxTidySet(i,v){const r=TS.rows[i],set=TS.S.s.find(x=>x.n.toLowerCase()===String(v).trim().toLowerCase());r.set=set?set.n:'';r.neu=set?fxTidyName(r.old,set,TS.S):'';r.on=!!r.neu;r.merge=!!r.neu&&r.neu.toLowerCase()!==r.old.toLowerCase()&&allSources().some(x=>x.toLowerCase()===r.neu.toLowerCase());KEEPSCROLL=true;fxTidyOpen()}
@@ -1375,17 +1241,18 @@ const fxGrpHtml=G=>{const ks=fxGrpOrd(G);if(!ks.length)return '<p class="mut">No
   return `<table class="gtab">${ks.map(k=>`<tr class="gh"><th colspan="2">${esc(k)}</th><th class="gq">${sum(G[k],x=>x.q)}</th></tr>`+fxGrpRows(G[k]).map(x=>`<tr><td class="gq">${x.q}×</td><td colspan="2"><span class="gp">${fxPips(x.name)}</span>${esc(x.name)}${x.alt.length?`<span class="gd">${/^pulled from /.test(x.alt[0])?esc(x.alt.join(', ').replace(/^pulled from /,'')):'or '+esc(x.alt.join(' / '))}</span>`:''}</td></tr>`).join('')).join('')}</table>`};
 
 /* ---------- ✨ Optimize Deck: the Deck Generator’s tools pointed at an existing deck ---------- */
-/* Deck Generator / Optimize: side deck on or off (owner request), the exact deck size, and topping up with basic lands */
-const aiSideOn=F=>!!F&&!F.single&&G.side!==false;
-function fxSideToggle(v,F){if(!F||F.single)return '';const S=v==='G'?G:OPT,on=v==='G'?S.side!==false:!!S.side;
+/* Deck Generator / Optimize: the exact deck size, and topping up with basic Energy (Pokémon decks have no side deck) */
+const aiSideOn=F=>false;
+function fxSideToggle(v,F){return '';const S=v==='G'?G:OPT,on=v==='G'?S.side!==false:!!S.side;
   return `<label style="margin-top:6px"><input type="checkbox" ${on?'checked':''} onchange="${v}.side=this.checked;${v==='G'?'fxGenKeep();G.res=null;':'OPT.res=null;'}render()">${v==='G'?'Include a side deck':'Let the AI change the side deck'}</label><p class="mut" style="font-size:12px;margin:2px 0 0">${on?`On: ${v==='G'?'a side deck of 1 to '+FXSIDEMAX+' cards is suggested too':'it may suggest side deck changes (1 to '+FXSIDEMAX+' cards in total)'}. Side cards don’t count toward the ${F.n}.`:v==='G'?'Off: no side deck — just the '+F.n+'-card deck.':'Off: the side deck is left exactly as it is.'}</p>`}
-const FXBAS={W:'Plains',U:'Island',B:'Swamp',R:'Mountain',G:'Forest'};
-/* basic lands you own, spread over the colors by weight (W:{color:count}); used = copies already planned per card */
-function fxBasicFill(need,W,used){const got={},av=k=>{const c=findCard(FXBAS[k]);return c?Math.max(0,freeCopies(c)-(used[norm(c.name)]||0)-(got[k]||0)):0};
-  const on=Object.keys(FXBAS).filter(k=>W[k]>0),all=Object.keys(FXBAS);
-  /* the deck's own colors first; only when you're out of those, other basic lands (marked off-color) so the size is still right */
+/* basic Energy you own, spread over the deck's Pokémon types by weight (W:{type letter:count}); used = copies already planned per card.
+   Basic Energy names differ between sets (“Fire Energy”, “Basic Fire Energy”), so the card is found by type. */
+const fxBasOf=k=>D.cards.filter(c=>fxBasic(c)&&fxCI(c).includes(k)).sort((a,b)=>b.qty-a.qty)[0]||null;
+function fxBasicFill(need,W,used){const got={},av=k=>{const c=fxBasOf(k);return c?Math.max(0,freeCopies(c)-(used[norm(c.name)]||0)-(got[k]||0)):0};
+  const all=CLR.filter(k=>k!=='C'&&fxBasOf(k)),on=all.filter(k=>W[k]>0);
+  /* the deck's own types first; only when you're out of those, other basic Energy (marked off-type) so the size is still right */
   for(let i=0;i<need;i++){const pick=L=>L.filter(k=>av(k)>0).sort((a,b)=>(W[b]||1)/((got[b]||0)+1)-(W[a]||1)/((got[a]||0)+1))[0];const k=pick(on)||pick(all);if(!k)break;got[k]=(got[k]||0)+1}
-  return Object.keys(got).map(k=>[FXBAS[k],got[k],on.length>0&&!on.includes(k)])}
+  return Object.keys(got).map(k=>[fxBasOf(k).name,got[k],on.length>0&&!on.includes(k)])}
 /* the Deck Generator's list: is the usable main deck the wrong size? */
 function aiSizeProblem(){const F=dfmt(G.fmt),r=G.res;if(!F||!F.n||!r)return null;const n=r.raw;if(n===F.n)return null;
   const bad=r.ents.filter(e=>!e.sideOnly&&(e.add||0)<e.want).map(e=>`${e.want} ${e.name}: ${String(e.st).replace(/^[✗⚠]\s*/,'')}`);
@@ -1398,30 +1265,30 @@ ${prev}
 PROBLEM WITH IT: ${msg}
 Reply again with the COMPLETE corrected answer in exactly the same format (not just the changes).`;
 /* Deck Generator name ideas (owner request): the AI's “NAME:” lines first, then ideas made from the theme, colors and commander; names already used by a deck get a number */
-const FXGUILD={W:'Mono-White',U:'Mono-Blue',B:'Mono-Black',R:'Mono-Red',G:'Mono-Green',WU:'Azorius',UB:'Dimir',BR:'Rakdos',RG:'Gruul',WG:'Selesnya',WB:'Orzhov',UR:'Izzet',BG:'Golgari',WR:'Boros',UG:'Simic',WUG:'Bant',WUB:'Esper',UBR:'Grixis',BRG:'Jund',WRG:'Naya',WBG:'Abzan',WUR:'Jeskai',UBG:'Sultai',WBR:'Mardu',URG:'Temur',WUBRG:'Five-Color'};
 function aiNameIdeas(r){const out=[],add=n=>{n=String(n||'').replace(/\s+/g,' ').trim();if(!n||n.length>40||out.some(x=>x.toLowerCase()===n.toLowerCase()))return;out.push(n)};
   ((r&&r.names)||[]).forEach(add);
-  const F=dfmt(G.fmt),cols=new Set(aiColors());(r&&r.ents||[]).forEach(e=>{if(e.c&&e.add&&!/Land/.test(e.c.type))fxCI(e.c).forEach(x=>cols.add(x))});
-  const key=CLR.filter(x=>cols.has(x)).join(''),guild=FXGUILD[key]||'',stop=new Set('a an the and with of my in on for to deck build built around based using some lots lot that this very more most aggressive aggro control fun my'.split(' ')),
+  const F=dfmt(G.fmt),cols=new Set(aiColors());(r&&r.ents||[]).forEach(e=>{if(e.c&&e.add&&fxGrp(e.c)==='Pokémon')fxCI(e.c).forEach(x=>cols.add(x))});
+  const tl=CLR.filter(x=>x!=='C'&&cols.has(x)),guild=tl.length===1?CLRN[tl[0]]:tl.length===2?CLRN[tl[0]]+'/'+CLRN[tl[1]]:'',stop=new Set('a an the and with of my in on for to deck build built around based using some lots lot that this very more most aggressive aggro control fun my'.split(' ')),
     T=x=>x.charAt(0).toUpperCase()+x.slice(1),words=String(G.theme||'').toLowerCase().replace(/[^a-z' -]/g,' ').split(/\s+/).filter(w=>w.length>2&&!stop.has(w)).map(T).slice(0,3),
-    cmd=(G.cmd||(F&&F.cmd&&r&&r.ents&&r.ents[0]&&r.ents[0].name)||'').split(/[ ,]/)[0],agg=/aggr|aggro|fast|rush|burn/i.test(G.theme||''),ctl=/control|counter|slow|lock/i.test(G.theme||'');
+    cmd=(((r&&r.ents||[]).filter(e=>e.c&&e.add&&fxGrp(e.c)==='Pokémon').sort((a,b)=>(+b.c.hp||0)-(+a.c.hp||0))[0]||{}).name||'').split(/[ ,]/)[0],agg=/aggr|aggro|fast|rush|burn/i.test(G.theme||''),ctl=/control|counter|slow|lock/i.test(G.theme||'');
   const suf=agg?['Rush','Blitz','Onslaught']:ctl?['Control','Lockdown','Fortress']:['Engine','Assembly','Uprising'];
   if(words.length){add(`${guild?guild+' ':''}${words[0]}${words[1]?' '+words[1]:''}`);add(`${words[0]} ${suf[0]}`);if(cmd)add(`${cmd}'s ${words[0]}`)}
   else if(guild){add(`${guild} ${suf[0]}`);add(`${guild} ${suf[1]}`)}
   if(cmd&&!words.length)add(`${cmd}'s ${suf[2]}`);
   return out.slice(0,6).map(n=>{let x=n,k=2;while(D.decks.some(d=>d.name.toLowerCase()===x.toLowerCase()))x=`${n} ${k++}`;return x})}
-/* Synergy (owner request after a casual deck got Command Tower): commander-only cards never reach a deck without a commander, every card in the prompt lists carries a short rules-text summary so the AI can see what it does, and both prompts carry the same deck-quality rules */
-const fxCmdOnly=c=>/\bcommander\b|command zone/i.test(String(c&&c.text||'').replace(/\([^)]*\)/g,''))||/^Command Tower$/i.test(c&&c.name||'');
-const fxTxtShort=c=>{const t=String(c.text&&c.text!=='None'?c.text:'').replace(/\([^)]*\)/g,'').replace(/\s*\n\s*/g,'; ').replace(/\s+/g,' ').trim();return t.length>90?t.slice(0,87)+'…':t};
-const fxLandGoal=n=>n<=40?'16–17':n<=60?'22–25':n<=80?'30–32':'35–38';
+/* Synergy: every card in the prompt lists carries a short rules-text summary so the AI can see what it does, and both prompts carry the same deck-quality rules */
+const fxCmdOnly=c=>false;
+const fxTxtShort=c=>{const t=String(c.text&&c.text!=='None'?c.text:'').replace(/\s*\n\s*/g,'; ').replace(/\s+/g,' ').trim();return t.length>140?t.slice(0,137)+'…':t};
+/* one line per card for the AI: name | type | stage / evolves from | Pokémon type | HP | copies | text */
+const fxAiRow=(c,a)=>{const t=fxTxtShort(c);return [c.name,c.type+(c.stage?' ('+c.stage+(c.evo?', evolves from '+c.evo:'')+')':''),fxGrp(c)==='Trainer'?'':c.colors,c.hp?c.hp+' HP':'',c.ace?'ACE SPEC':c.radiant?'Radiant':'','available '+a,t].filter(Boolean).join(' | ')};
+const fxLandGoal=n=>n<=60?'8–12':'about a fifth of the deck';
 function fxQualityRules(F,n,cols){return `DECK QUALITY (important — every card must earn its place):
-- Every card must be useful in a ${F.k} game.${F.cmd?'':' This deck has NO commander, so never include cards that refer to a commander or the command zone (e.g. Command Tower, Arcane Signet, Commander’s Sphere) — they do nothing here.'}
-- Build a coherent deck: pick cards that work together toward one clear plan (the theme; shared creature types; a mechanic such as tokens, +1/+1 counters, lifegain, sacrifice, graveyard, spells or artifacts). Avoid unrelated filler and cards that need things the deck doesn’t have (e.g. a card that rewards Goblins in a deck with no Goblins).
-- Mana: about ${fxLandGoal(n)} lands${F.cmd?' plus a few mana rocks/ramp':''}. Only lands that make the deck’s colors${cols&&cols.length?' ('+cols.map(x=>CLRN[x]).join(', ')+')':''} or colorless utility lands that help the plan — never lands whose only colored mana is outside the deck’s colors. Keep the colored mana symbols castable with that land base.
-- Curve: mostly 1–3 mana spells, some 4s, only a few at 5+ unless the theme is ramp.
-- Include some interaction (removal) and card advantage when the collection allows it.
-- Use the rules text given for each card to judge what it really does; don’t guess from the name.
-- In the explanation after ---, name the main synergies.`}
+- Build a coherent Pokémon TCG deck around 1–2 main attackers (the theme) with full evolution lines: for every Stage 1 or Stage 2 Pokémon include the Pokémon it evolves from (more Basics than Stage 1s, more Stage 1s than Stage 2s, e.g. a 4-3-3 or 4-2-3 line with Rare Candy). Never include a Pokémon whose earlier stage isn't in the deck, unless Rare Candy covers a Stage 2 and its Basic is in the deck.
+- Typical split: about 12–20 Pokémon, 30–40 Trainers, ${fxLandGoal(n)} Energy. Include enough Basic Pokémon (at least 8–10) so you rarely start without one.
+- Trainers: draw and search Supporters (draw cards, find Pokémon), Items that search for Pokémon or Energy, switching cards, and some Tools/Stadiums that help the plan. Only 1 ACE SPEC card and 1 Radiant Pokémon in the whole deck.
+- Energy: basic Energy of the types your attackers' attack costs need${cols&&cols.length?' ('+cols.filter(x=>x!=='C').map(x=>CLRN[x]).join(', ')+')':''}; {C} (Colorless) costs can be paid with any Energy. Add Special Energy only when it helps the plan.
+- Use the rules text given for each card (abilities and attacks with their costs, e.g. {R}{C} = 1 Fire + 1 any) to judge what it really does; don’t guess from the name.
+- In the explanation after ---, name the main attacker(s) and how the deck sets them up.`}
 let OPT={};
 function fxOptOpen(i){if(RO)return;if(DRAFT&&DRAFT.deck===i&&fxDraftDirty())return toast('Save or discard your unsaved deck changes first');DRAFT=null;
   if(OPT.deck!==i||OPT.dname!==D.decks[i].name)OPT={deck:i,dname:D.decks[i].name,goal:'',colors:[],legal:'',own:true,noDecks:false,from:{},side:fxSideN(D.decks[i].cards)>0,reply:'',res:null,step:'',err:''};
@@ -1442,23 +1309,22 @@ function fxFromUI(v,skip){const S=fxFromS(v),L=fxFromList(v);if(!L.length)return
   ${L.map(({d,i})=>`<label style="margin:2px 0"><input type="checkbox" ${S.from[d.name]?'checked':''} onchange="fxFromSet('${v}',${i},this.checked)"> ${esc(d.name)} <span class="mut">· ${fxMainN(d.cards)} cards${fxSideN(d.cards)?` + ${fxSideN(d.cards)} side`:''}</span></label>`).join('')}</div>
   <p class="mut" style="margin:6px 0">${on?`${on} of ${fxPl(L.length,'deck')} included. Cards taken from a deck are recorded as a loan; that deck gets a red ★ until you return them or make it permanent.`:'No decks included — only cards that aren’t in any deck will be used.'}</p>`}
 const optAllowed=()=>OPT.noDecks?[]:D.decks.filter((d,k)=>k!==OPT.deck&&OPT.from[d.name]).map(d=>d.name);
-function optCols(d,F){const cmdC=F&&F.cmd&&d.commander&&findCard(d.commander);if(cmdC)return {cols:fxIdCols(cmdC),why:'the '+F.cmdLabel.toLowerCase()+'’s colors'};
-  if(OPT.colors.length)return {cols:OPT.colors,why:'the colors you picked'};const s=new Set();d.cards.forEach(e=>{const c=findCard(e.name);if(c)fxCI(c).forEach(x=>s.add(x))});return {cols:CLR.filter(x=>s.has(x)),why:'the deck’s current colors',soft:true}}
-const optLegal=(c,F)=>{const k=F&&F.leg||OPT.legal;return !k||!!(c.leg&&(c.leg[k]==='l'||c.leg[k]==='r'))};
+function optCols(d,F){if(OPT.colors.length)return {cols:OPT.colors,why:'the Pokémon types you picked'};const s=new Set();d.cards.forEach(e=>{const c=findCard(e.name);if(c&&fxGrp(c)==='Pokémon')fxCI(c).forEach(x=>{if(x!=='C')s.add(x)})});return {cols:CLR.filter(x=>s.has(x)),why:'the deck’s current Pokémon types',soft:true}}
+const optLegal=(c,F)=>{const k=F&&F.leg||OPT.legal;return !k||fxBasic(c)||!!(c.leg&&c.leg[k]==='l')};
 function fxOptView(m,i){const d=D.decks[i],F=dfmt(d.format),L=d.cards,tot=fxMainN(L),cc=optCols(d,F);
   if(OPT.step==='confirm')return fxOptConfirm(m,i);
   m.innerHTML=`<button onclick="fxOptClose()">← ${esc(d.name)}</button><h2 style="margin:10px 0 4px">✨ Optimize Deck</h2>
-  <div class="tags"><span>${esc(d.format)}</span><span>${tot}${F&&F.n?'/'+F.n:''} cards</span>${d.commander?`<span>${esc(F&&F.cmdLabel||'Commander')}: ${cl(d.commander)}</span>`:''}</div>
+  <div class="tags"><span>${esc(d.format)}</span><span>${tot}${F&&F.n?'/'+F.n:''} cards</span></div>
   <p class="mut">An AI looks at this deck and the cards you can use, and suggests what to take out and put in. Nothing changes until you check every change and confirm.</p>
   <div class="f">${F?`<p class="mut" style="margin:0 0 6px">Rules for this deck: ${esc(fmtRuleText(F))}${F.leg?` Only cards legal in ${esc(F.k)} are suggested.`:''}</p>`:'<div class="warn">This deck has no deck type, so no rules can be checked. Set one with ✎ Edit details.</div>'}
   ${F&&!F.leg?`<label>Card legality</label><select onchange="OPT.legal=this.value;render();if(OPT.legal)ensureLegal().then(()=>render())"><option value="">Any card — casual, no restrictions</option><optgroup label="Only cards that can be played in…">${FMTS.map(([k,n])=>`<option value="${k}" ${OPT.legal===k?'selected':''}>${n}</option>`).join('')}</optgroup></select>`:''}
-  ${F&&F.cmd&&d.commander?`<p class="mut">Colors: only cards inside ${esc(d.commander)}’s color identity (${cc.cols.length?cc.cols.map(symImg).join(''):'colorless'}).</p>`:`<label>Colors <span class="mut">(none selected = keep the deck’s current colors)</span></label><div class="chips">${CLR.map(k=>`<button class="pipb ${OPT.colors.includes(k)?'on':''}" title="${CLRN[k]}" onclick="OPT.colors=OPT.colors.includes('${k}')?OPT.colors.filter(x=>x!=='${k}'):[...OPT.colors,'${k}'];render()">${symImg(k)}</button>`).join('')}</div>`}
+  ${`<label>Pokémon types <span class="mut">(none selected = keep the deck’s current types)</span></label><div class="chips">${CLR.filter(k=>k!=='C').map(k=>`<button class="pipb ${OPT.colors.includes(k)?'on':''}" title="${CLRN[k]}" onclick="OPT.colors=OPT.colors.includes('${k}')?OPT.colors.filter(x=>x!=='${k}'):[...OPT.colors,'${k}'];render()">${symImg(k)}</button>`).join('')}</div>`}
   <label>Where may new cards come from?</label>
   ${fxFromUI('OPT',i)}
   <label>Goal</label><textarea rows="3" oninput="OPT.goal=this.value" placeholder="How do you want to optimize?">${esc(OPT.goal)}</textarea>
-  <p class="mut" style="font-size:12px;margin:4px 0 0">Describe a problem (“runs out of cards”, “too slow”), or a play style or ability to balance. Leave it blank and the AI looks for a more optimal build overall.</p>
+  <p class="mut" style="font-size:12px;margin:4px 0 0">Describe a problem (“can’t find my Basic Pokémon”, “runs out of Energy”, “too slow to set up”), or an attacker to build around. Leave it blank and the AI looks for a more optimal build overall.</p>
   <label><input type="checkbox" ${OPT.own?'checked':''} onchange="OPT.own=this.checked">Only use cards I own</label>${fxSideToggle('OPT',F)}</div>
-  ${F&&F.n?`<p class="mut" style="margin:6px 0">After the changes the deck always has exactly ${F.n} cards: if the AI’s changes add up wrong, the app asks it to fix them (Option B) and then evens out with your basic lands.</p>`:''}
+  ${F&&F.n?`<p class="mut" style="margin:6px 0">After the changes the deck always has exactly ${F.n} cards: if the AI’s changes add up wrong, the app asks it to fix them (Option B) and then evens out with your basic Energy.</p>`:''}
   <details class="aopt" ${fxAiOpen('a')} ontoggle="fxAiTog('a',this.open)"><summary><h3>Option A — use your own AI chat (no key needed)</h3></summary><ol class="st"><li>Set the options above.</li><li>Tap <b>Copy prompt</b>.</li><li>Paste it into a new chat in your AI app (Gemini, ChatGPT, Claude, etc.) and send.</li><li>Copy its whole answer, paste it into the <b>AI reply</b> box below and tap <b>Read reply</b>.</li></ol><button class="pri" onclick="fxOptCopy()">📋 Copy prompt</button></details>
   <details class="aopt" ${fxAiOpen('b')} ontoggle="fxAiTog('b',this.open)"><summary><h3>Option B — optimize here (needs an API key)</h3></summary><p class="mut">Uses the same provider, model and key as the Deck Generator.</p>
   ${aiKeyUI()}<br>${OPT.busy?`<div class="sec"><b id="obusy">Waiting for the AI… ${fxElapsed(OPT.t0)}</b><p class="mut" style="margin:4px 0 8px">This usually takes 20 seconds to 2 minutes. You can see it writing below; it only gives up if the AI goes silent for 2 minutes.</p><button onclick="aiCancel2()">Cancel</button></div>`:'<button class="pri" onclick="fxOptRun()">✨ Optimize deck</button>'}${OPT.err?`<div class="warn">${esc(OPT.err)}</div>`:''}</details>
@@ -1466,19 +1332,19 @@ function fxOptView(m,i){const d=D.decks[i],F=dfmt(d.format),L=d.cards,tot=fxMain
   if(OPT.res)fxOptPrev()}
 function fxOptPrompt(){const i=OPT.deck,d=D.decks[i],F=dfmt(d.format),al=optAllowed(),cc=optCols(d,F),cmdC=F.cmd&&d.commander&&findCard(d.commander),inDeck={},tot=fxMainN(d.cards);
   d.cards.forEach(e=>{const k=norm(e.name);inDeck[k]=(inDeck[k]||0)+e.qty});
-  const desc=c=>`${c.type} | ${c.colors} | MV ${c.cmc}`,txt=c=>{const t=fxTxtShort(c);return t?' | '+t:''};
+  const desc=c=>fxAiRow(c,0).split(' | ').slice(1).filter(x=>!/^available /.test(x)).join(' | '),txt=c=>'';
   const deckRows=d.cards.filter(e=>fxMainQ(e)>0).map(e=>{const c=findCard(e.name);return `${fxMainQ(e)} ${e.name}${c?' | '+desc(c)+txt(c):''}`}),sideRows=d.cards.filter(e=>e.side>0).map(e=>{const c=findCard(e.name);return `${e.side} ${e.name}${c?' | '+desc(c):''}`}),sok=fxSideOK(d)&&!!OPT.side;
-  const rows=D.cards.filter(c=>isReal(c)&&optLegal(c,F)&&!(F.leg&&c.custom)&&(F.cmd||!fxCmdOnly(c))&&(!cc.cols.length||okColor(c,cc.cols)))
-    .map(c=>({c,a:Math.min(aiAvail(c,al),Math.max(0,copyCap(c,F)-(inDeck[norm(c.name)]||0)))})).filter(x=>x.a>0).map(({c,a})=>`${c.name} | ${desc(c)} | available ${a}${txt(c)}`);
+  const rows=D.cards.filter(c=>isReal(c)&&optLegal(c,F)&&!(F.leg&&c.custom)&&(!cc.cols.length||okColor(c,cc.cols)))
+    .map(c=>({c,a:Math.min(aiAvail(c,al),Math.max(0,copyCap(c,F)-(inDeck[norm(c.name)]||0)))})).filter(x=>x.a>0).map(({c,a})=>fxAiRow(c,a));
   const legal=F.leg?F.k:OPT.legal?(FMTS.find(x=>x[0]===OPT.legal)||[])[1]:'';
-  return `You are an expert Magic: The Gathering deck builder. Improve my existing ${F.k} deck. Follow the official ${F.k} deck-building rules exactly.
+  return `You are an expert Pokémon Trading Card Game deck builder. Improve my existing ${F.k} deck. Follow the official Pokémon TCG deck-building rules exactly.
 Deck rules: ${fmtRuleText(F)}${F.prompt?' '+F.prompt:''}
-Deck: ${d.name}${d.commander?`\n${F.cmdLabel||'Commander'}: ${d.commander} (keep it — never remove it)`:''}
+Deck: ${d.name}
 ${fxQualityRules(F,F.n||tot,cc.cols)}
-- Also look for cards already in the deck that don’t fit these rules (e.g. commander-only cards in a deck without a commander, off-color lands, cards with no synergy) and swap them out.
-Goal: ${OPT.goal.trim()||'Review the cards available in my collection and the cards already in my deck, and find a more optimal build: better synergy, a smoother mana curve, the right number of lands and better card quality. Only change what clearly improves the deck.'}
-Format legality: ${legal?'only cards legal in '+legal+' (the list below is already filtered; a card marked restricted may appear only once)':'none — any card is fine'}
-Colors: ${cc.cols.length?(cmdC?'only cards inside the '+(F.cmdLabel||'commander').toLowerCase()+'’s color identity: ':'stay within ')+cc.cols.map(x=>CLRN[x]).join(', ')+(cmdC?'':' (colorless cards and lands are fine)'):'any'}
+- Also look for cards already in the deck that don’t fit these rules (e.g. Pokémon whose earlier stage isn’t in the deck, Energy the attackers can’t use, cards with no synergy) and swap them out.
+Goal: ${OPT.goal.trim()||'Review the cards available in my collection and the cards already in my deck, and find a more optimal build: better synergy, complete evolution lines, a reliable setup (draw and search), the right amount of Energy and better card quality. Only change what clearly improves the deck.'}
+Format legality: ${legal?'only cards legal in '+legal+' (the list below is already filtered)':'none — any card is fine'}
+Pokémon types: ${cc.cols.length?'stay within '+cc.cols.map(x=>CLRN[x]).join(', ')+' (Colorless Pokémon, Trainers and matching Energy are fine)':'any'}
 ${OPT.own?'New cards must come ONLY from MY AVAILABLE CARDS below, spelled exactly as listed, never more copies than "available".':'Prefer cards from MY AVAILABLE CARDS below; you may suggest a few cards I do not own — put * at the end of those lines (I would have to get them first).'}
 DECK SIZE: the deck has ${tot} cards now and must have EXACTLY ${F.n||tot} after your changes: ${tot} − (cards you take OUT) + (cards you put IN) = ${F.n||tot}. Check this sum before answering.${fxSideOK(d)&&!sok?' Do NOT change the side deck — no SIDE lines.':''}
 
@@ -1490,13 +1356,13 @@ SIDE IN <quantity> <card name>    (put a card into the side deck)
 The side deck (sideboard) holds 1 to ${FXSIDEMAX} cards for tough matchups and is not counted in the deck size; the copy limit counts deck + side deck together. To move a card between the deck and the side deck, use OUT + SIDE IN (or SIDE OUT + IN) for the same card.`:''}
 No headings or bullets. Then write a line containing only --- and explain the changes and why they help (under 200 words).
 
-CURRENT DECK (quantity name | type | colors | mana value | rules text):
+CURRENT DECK (quantity name | card type (stage) | Pokémon type | HP | abilities and attacks):
 ${deckRows.join('\n')}${sok?`
 
 CURRENT SIDE DECK (${fxSideN(d.cards)}/${FXSIDEMAX}; after your changes it should have 1 to ${FXSIDEMAX} cards):
 ${sideRows.join('\n')||'(empty)'}`:''}
 
-MY AVAILABLE CARDS (name | type | colors | mana value | copies available | rules text):
+MY AVAILABLE CARDS (name | card type (stage) | Pokémon type | HP | copies available | abilities and attacks):
 ${rows.join('\n')||'(none)'}`}
 async function fxOptCopy(){const F=dfmt(D.decks[OPT.deck].format);if(!F)return toast('Give this deck a deck type first (✎ Edit details)');if((F.leg||OPT.legal)&&!(await ensureLegal()))return;const p=fxOptPrompt();
   try{await navigator.clipboard.writeText(p);toast('Prompt copied — paste it into your AI')}catch(e){openM(`<h3>Copy this prompt</h3><textarea rows="12" readonly style="width:100%" onfocus="this.select()">${esc(p)}</textarea>`)}}
@@ -1522,7 +1388,7 @@ function fxOptRead(noFill){const i=OPT.deck,d=D.decks[i],F=dfmt(d.format);if(!F)
   const takeOut=(e,H,A,isSide)=>{const k=norm(e.name),have=H[k]||0;if(e.c)e.name=e.c.name;
     if(!have){e.n=0;e.st=`✗ not in this ${isSide?'side deck':'deck'} (skipped)`;return}
     if(!isSide&&cmdC&&k===norm(cmdC.name)){e.n=0;e.st='✗ the '+(F.cmdLabel||'commander').toLowerCase()+' stays (skipped)';return}
-    e.n=Math.min(e.want,have);A[k]-=e.n;freed[k]=(freed[k]||0)+e.n;const src=e.c?(loanedIn(d.name,e.c.name)?'↩ back to the deck it was borrowed from':'↩ back to '+fxOptBack(d,e.c,e.n).map(([s2,q])=>fxBasic(e.c)?'basic lands':fxSrcGrp(s2)).filter((x,j,a)=>a.indexOf(x)===j).join(', ')):'';e.st=(e.n<e.want?`⚠ only ${have} there (removing ${e.n}) · `:'')+(src||'✓ removed')};
+    e.n=Math.min(e.want,have);A[k]-=e.n;freed[k]=(freed[k]||0)+e.n;const src=e.c?(loanedIn(d.name,e.c.name)?'↩ back to the deck it was borrowed from':'↩ back to '+fxOptBack(d,e.c,e.n).map(([s2,q])=>fxBasic(e.c)?'basic Energy':fxSrcGrp(s2)).filter((x,j,a)=>a.indexOf(x)===j).join(', ')):'';e.st=(e.n<e.want?`⚠ only ${have} there (removing ${e.n}) · `:'')+(src||'✓ removed')};
   L.out.forEach(e=>takeOut(e,mainH,mA,false));L.sout.forEach(e=>takeOut(e,sideH,sA,true));
   let total=sum(Object.values(mA),x=>x),stotal=sum(Object.values(sA),x=>x);
   const putIn=(e,isSide)=>{const c=e.c;if(!c||!isReal(c)){e.n=0;e.st=OPT.own?'✗ not in your collection (skipped)':'✗ you don’t own it — add it to your collection first (skipped)';return}e.name=c.name;const k=norm(c.name),both=(mA[k]||0)+(sA[k]||0);
@@ -1540,18 +1406,18 @@ function fxOptRead(noFill){const i=OPT.deck,d=D.decks[i],F=dfmt(d.format);if(!F)
   L.in.forEach(e=>putIn(e,false));L.sin.forEach(e=>putIn(e,true));
   /* always the right size: top up with your basic lands, or take extra basic lands out */
   let filled=0,trimmed=0;
-  if(!noFill&&F.n&&total<F.n){const used={},W={};Object.keys(mA).forEach(k=>{used[k]=(mA[k]||0)+(sA[k]||0);const c=findCard(k);if(c&&mA[k]>0&&!/Land/.test(c.type))fxCI(c).forEach(x=>W[x]=(W[x]||0)+mA[k])});if(!Object.keys(W).length)cc.cols.forEach(x=>W[x]=1);
+  if(!noFill&&F.n&&total<F.n){const used={},W={};Object.keys(mA).forEach(k=>{used[k]=(mA[k]||0)+(sA[k]||0);const c=findCard(k);if(c&&mA[k]>0&&fxGrp(c)==='Pokémon')fxCI(c).forEach(x=>{if(x!=='C')W[x]=(W[x]||0)+mA[k]})});if(!Object.keys(W).length)cc.cols.forEach(x=>W[x]=1);
     Object.keys(used).forEach(k=>{const c=findCard(k);if(c&&fxBasic(c))used[k]=Math.max(0,used[k]-(mainH[k]||0)-(sideH[k]||0))});
-    fxBasicFill(F.n-total,W,used).forEach(([nm,n,off])=>{const c=findCard(nm),k=norm(c.name);let e=L.in.find(x=>x.c&&norm(x.c.name)===k);if(e){e.n+=n;e.want=Math.max(e.want,e.n);e.st+=` · +${n} added by the app`}else L.in.push({name:c.name,c,want:n,n,reuse:0,st:off?`⚠ added by the app — off-color: you don’t have enough basic lands in the deck’s colors`:`➕ added by the app so the deck has exactly ${F.n} cards`,fill:true});mA[k]=(mA[k]||0)+n;total+=n;filled+=n})}
-  if(!noFill&&F.n&&total>F.n){Object.keys(mA).map(k=>[k,findCard(k)]).filter(([k,c])=>c&&fxBasic(c)&&mA[k]>0).sort((a,b)=>mA[b[0]]-mA[a[0]]).forEach(([k,c])=>{if(total<=F.n)return;const n=Math.min(mA[k],total-F.n);let e=L.out.find(x=>norm(x.name)===k);if(e){e.n+=n;e.want=Math.max(e.want,e.n);e.st+=` · −${n} more by the app`}else L.out.push({name:c.name,c,want:n,n,st:`➖ taken out by the app so the deck has exactly ${F.n} cards · ↩ back to basic lands`,fill:true});mA[k]-=n;total-=n;trimmed+=n})}
+    fxBasicFill(F.n-total,W,used).forEach(([nm,n,off])=>{const c=findCard(nm),k=norm(c.name);let e=L.in.find(x=>x.c&&norm(x.c.name)===k);if(e){e.n+=n;e.want=Math.max(e.want,e.n);e.st+=` · +${n} added by the app`}else L.in.push({name:c.name,c,want:n,n,reuse:0,st:off?`⚠ added by the app — off-color: you don’t have enough basic Energy of the deck’s types`:`➕ added by the app so the deck has exactly ${F.n} cards`,fill:true});mA[k]=(mA[k]||0)+n;total+=n;filled+=n})}
+  if(!noFill&&F.n&&total>F.n){Object.keys(mA).map(k=>[k,findCard(k)]).filter(([k,c])=>c&&fxBasic(c)&&mA[k]>0).sort((a,b)=>mA[b[0]]-mA[a[0]]).forEach(([k,c])=>{if(total<=F.n)return;const n=Math.min(mA[k],total-F.n);let e=L.out.find(x=>norm(x.name)===k);if(e){e.n+=n;e.want=Math.max(e.want,e.n);e.st+=` · −${n} more by the app`}else L.out.push({name:c.name,c,want:n,n,st:`➖ taken out by the app so the deck has exactly ${F.n} cards · ↩ back to your basic Energy`,fill:true});mA[k]-=n;total-=n;trimmed+=n})}
   OPT.res={outs:L.out,ins:L.in,souts:L.sout,sins:L.sin,why,total,stotal,sok,filled,trimmed};if(!noFill)fxOptPrev()}
 function fxOptPrev(){const r=OPT.res,el=$('#oprev'),d=D.decks[OPT.deck],F=dfmt(d.format);if(!el)return;const so=r.souts||[],si=r.sins||[],no=sum(r.outs,e=>e.n)+sum(so,e=>e.n),ni=sum(r.ins,e=>e.n)+sum(si,e=>e.n);
   if(!r.outs.length&&!r.ins.length&&!so.length&&!si.length){el.innerHTML='<div class="warn">I couldn’t find any “OUT 1 Card” / “IN 1 Card” lines in that reply.</div>';return}
-  el.innerHTML=`<h3>Suggested changes</h3>${OPT.fixed?`<p class="mut">The AI’s first answer left the deck at the wrong size, so the app asked it to fix the count${OPT.fixed>1?' (twice)':''}.</p>`:''}${r.filled?`<p class="mut">➕ The app added ${fxPl(r.filled,'basic land')} so the deck has exactly ${F.n} cards.</p>`:''}${r.trimmed?`<p class="mut">➖ The app took out ${fxPl(r.trimmed,'basic land')} so the deck has exactly ${F.n} cards.</p>`:''}${r.why?`<div class="sec" style="white-space:pre-wrap">${esc(r.why)}</div>`:''}
+  el.innerHTML=`<h3>Suggested changes</h3>${OPT.fixed?`<p class="mut">The AI’s first answer left the deck at the wrong size, so the app asked it to fix the count${OPT.fixed>1?' (twice)':''}.</p>`:''}${r.filled?`<p class="mut">➕ The app added ${fxPl(r.filled,'basic Energy card')} so the deck has exactly ${F.n} cards.</p>`:''}${r.trimmed?`<p class="mut">➖ The app took out ${fxPl(r.trimmed,'basic Energy card')} so the deck has exactly ${F.n} cards.</p>`:''}${r.why?`<div class="sec" style="white-space:pre-wrap">${esc(r.why)}</div>`:''}
   <h4>Take out (${sum(r.outs,e=>e.n)})</h4>${r.outs.length?tbl(['Qty','Card','Status'],r.outs.map(e=>[e.n||e.want,{h:cl(e.name)},e.st])):'<p class="mut">Nothing.</p>'}
   <h4>Put in (${sum(r.ins,e=>e.n)})</h4>${r.ins.length?tbl(['Qty','Card','Comes from'],r.ins.map(e=>[e.n||e.want,{h:cl(e.name)},e.st])):'<p class="mut">Nothing.</p>'}
   ${so.length||si.length?`<h4>Side deck — take out (${sum(so,e=>e.n)})</h4>${so.length?tbl(['Qty','Card','Status'],so.map(e=>[e.n||e.want,{h:cl(e.name)},e.st])):'<p class="mut">Nothing.</p>'}<h4>Side deck — put in (${sum(si,e=>e.n)})</h4>${si.length?tbl(['Qty','Card','Comes from'],si.map(e=>[e.n||e.want,{h:cl(e.name)},e.st])):'<p class="mut">Nothing.</p>'}`:''}
-  <p class="mut">After these changes the deck has <b>${r.total}${F&&F.n?'/'+F.n:''}</b> cards${r.sok?` and the side deck ${r.stotal}/${FXSIDEMAX}`:''}.${F&&F.n&&r.total!==F.n?` <span style="color:#f39c12">That’s ${Math.abs(F.n-r.total)} ${r.total<F.n?'short':'over'} — there weren’t enough usable cards or basic lands to even it out. You can fix it by hand afterwards.</span>`:''}</p>
+  <p class="mut">After these changes the deck has <b>${r.total}${F&&F.n?'/'+F.n:''}</b> cards${r.sok?` and the side deck ${r.stotal}/${FXSIDEMAX}`:''}.${F&&F.n&&r.total!==F.n?` <span style="color:#f39c12">That’s ${Math.abs(F.n-r.total)} ${r.total<F.n?'short':'over'} — there weren’t enough usable cards or basic Energy to even it out. You can fix it by hand afterwards.</span>`:''}</p>
   ${no+ni?'<button class="pri big" onclick="OPT.step=\'confirm\';render();scrollTo(0,0)">Accept these changes ›</button>':'<div class="warn">None of the suggested changes can be made (see the reasons above).</div>'}`}
 function fxOptGroups(){const r=OPT.res,d=D.decks[OPT.deck],al=optAllowed(),outG={},inG={};
   r.outs.filter(e=>e.n>0).forEach(e=>{const c=e.c||findCard(e.name);let n=e.n-Math.min(e.n,sum((r.sins||[]).filter(x=>x.reuse&&norm(x.name)===norm(e.name)),x=>x.reuse));[...actLoans()].reverse().filter(l=>l.to===d.name&&norm(l.card)===norm(e.name)).forEach(l=>{if(n<=0)return;const k=Math.min(n,l.qty);n-=k;fxGrpPut(outG,'Return to deck: '+l.from,k,e.name)});
@@ -1579,8 +1445,8 @@ function fxOptApply(){const i=OPT.deck,d=D.decks[i],r=OPT.res;if(!d||d.name!==OP
 
 
 /* ---------- Build a deck from someone else's list: use my cards, borrow from my decks, or track the rest as missing → ordered → received ---------- */
-const fxTcg=n=>'https://www.tcgplayer.com/search/magic/product?productLineName=magic&view=grid&q='+encodeURIComponent(front(n));
-const fxTcgMass=L=>'https://www.tcgplayer.com/massentry?productline=Magic&c='+encodeURIComponent(L.map(m=>`${m.qty} ${front(m.name)}`).join('||'));
+const fxTcg=n=>'https://www.tcgplayer.com/search/pokemon/product?productLineName=pokemon&view=grid&q='+encodeURIComponent(front(n));
+const fxTcgMass=L=>'https://www.tcgplayer.com/massentry?productline=Pokemon&c='+encodeURIComponent(L.map(m=>`${m.qty} ${front(m.name)}`).join('||'));
 const fxMissUsd=m=>{const c=findCard(m.name);return (c&&c.price?fxUnit(c).Normal:0)||m.usd||0};
 const fxMissQ=(d,n)=>sum((d.miss||[]).filter(m=>norm(m.name)===norm(n)),m=>m.qty);
 let BP=null;
@@ -1588,7 +1454,7 @@ function fxBuildPlan(i){const d=D.decks[i],snap={};d.cards.forEach(e=>{const c=f
   const src={name:d.name,format:d.format||'Casual',commander:d.commander||'',owner:RO.given||RO.name,cards:d.cards.map(e=>({name:e.name,qty:e.qty,side:e.side||0}))};roExit();
   const rows=[];src.cards.forEach(e=>{const c=findCard(e.name),s=snap[norm(e.name)]||{},r={name:c?c.name:e.name,need:e.qty,side:e.side||0,snap:s,c};
     if(!c||!isReal(c)){r.free=0;r.lend=[];r.buy=e.qty}
-    else{r.free=Math.min(e.qty,freeCopies(c));let left=e.qty-r.free;r.lend=[];if(c.type!=='Basic Land')D.decks.map(x=>({deck:x.name,t:takeable(c,x.name)})).filter(x=>x.t>0).sort((a,b)=>b.t-a.t).forEach(x=>{if(left<=0)return;const k=Math.min(left,x.t);r.lend.push({deck:x.deck,q:k});left-=k});r.buy=left}
+    else{r.free=Math.min(e.qty,freeCopies(c));let left=e.qty-r.free;r.lend=[];if(!fxBasic(c))D.decks.map(x=>({deck:x.name,t:takeable(c,x.name)})).filter(x=>x.t>0).sort((a,b)=>b.t-a.t).forEach(x=>{if(left<=0)return;const k=Math.min(left,x.t);r.lend.push({deck:x.deck,q:k});left-=k});r.buy=left}
     r.usd=(c&&c.price?fxUnit(c).Normal:0)||s.usd||0;r.borrow=false;rows.push(r)});
   let nm=`${src.owner} - ${src.name}`,k=2;while(D.decks.some(x=>x.name.toLowerCase()===nm.toLowerCase()))nm=`${src.owner} - ${src.name} ${k++}`;
   BP={src,rows,name:nm};go('decks');V.deck=null;render();fxBuildDraw()}
@@ -1637,48 +1503,47 @@ async function fxMissGot(i,k){const d=D.decks[i],m=d.miss[k];let q=m.qty;if(m.qt
 /* ---------- Deck viewer filter / search: tap a card type or a mana-curve bar, or open 🔍 Search deck ---------- */
 function fxDF(d){if(!V.df||V.dfd!==d.name){V.df={q:'',ty:[],mv:[],col:[]};V.dfd=d.name}return V.df}
 const fxDFOn=F=>!!(F.q||F.ty.length||F.mv.length||F.col.length);
-const fxMV=c=>Math.min(7,Math.round(parseFloat(c.cmc)||0));
 function fxDFMatch(F,c){const q=F.q.trim().toLowerCase();if(q&&!(String(c.name||'').toLowerCase().includes(q)||String(c.text||'').toLowerCase().includes(q)||String(c.type||'').toLowerCase().includes(q)))return false;
-  if(F.ty.length&&!F.ty.includes(c.type||'Other'))return false;if(F.mv.length&&(/Land/.test(c.type||'')||!F.mv.includes(fxMV(c))))return false;
-  if(F.col.length){const ci=fxCI(c);if(!F.col.some(k=>k==='C'?!ci.length:ci.includes(k)))return false}return true}
-const fxDFLabel=F=>[F.q.trim()?`“${F.q.trim()}”`:'',F.ty.join(' or '),F.mv.length?'mana value '+F.mv.map(k=>k===7?'7+':k).join('/'):'',F.col.length?F.col.map(k=>k==='C'?'colorless':CLRN[k]).join(' or '):''].filter(Boolean).join(' · ');
+  if(F.ty.length&&!F.ty.includes(c.type||'Other'))return false;if(F.mv.length&&!F.mv.includes(fxGrp(c)))return false; /* F.mv = deck part: Pokémon / Trainer / Energy */
+  if(F.col.length){const ci=fxCI(c);if(!F.col.some(k=>ci.includes(k)))return false}return true}
+const fxDFLabel=F=>[F.q.trim()?`“${F.q.trim()}”`:'',F.ty.join(' or '),F.mv.join(' or '),F.col.length?F.col.map(k=>CLRN[k]).join(' or '):''].filter(Boolean).join(' · ');
 function fxDFTog(k,v){const d=D.decks[V.deck];if(!d)return;const F=fxDF(d);F[k]=F[k].includes(v)?F[k].filter(x=>x!==v):[...F[k],v];render();if($('#modal').classList.contains('open')&&$('#dfres'))fxDeckFind(true)}
 function fxDFClear(){if(V.df){V.df={q:'',ty:[],mv:[],col:[]}}{const qi=$('#dfq');if(qi){qi.value='';qi.dispatchEvent(new Event('input'))}}render();if($('#dfres'))fxDeckFind(true)}
 function fxDeckFind(again){const i=V.deck,d=D.decks[i];if(!d)return;const F=fxDF(d),ents=fxDeckCards(i).map(e=>({e,c:findCard(e.name)||e})),types=[...new Set(ents.map(x=>x.c.type||'Other'))].sort();
   const hits=ents.filter(({c})=>fxDFMatch(F,c)),chip=(k,v,lab,on)=>`<button class="pipb ${on?'on':''}" style="width:auto;padding:4px 10px" onclick="fxDFTog('${k}',${esc(JSON.stringify(v))})">${lab}</button>`;
   const body=`<div class="f" style="margin:0"><label>Card types</label><div class="chips">${types.map(t=>chip('ty',t,esc(t)+' '+sum(ents.filter(x=>(x.c.type||'Other')===t).map(x=>x.e)),F.ty.includes(t))).join('')}</div>
-    <label>Mana value <span class="mut">(non-land)</span></label><div class="chips">${[0,1,2,3,4,5,6,7].map(k=>chip('mv',k,k===7?'7+':k,F.mv.includes(k))).join('')}</div>
-    <label>Colors</label><div class="chips">${[...CLR,'C'].map(k=>`<button class="pipb ${F.col.includes(k)?'on':''}" title="${k==='C'?'Colorless':CLRN[k]}" onclick="fxDFTog('col','${k}')">${k==='C'?'◇':symImg(k)}</button>`).join('')}</div></div>
+    <label>Deck part</label><div class="chips">${['Pokémon','Trainer','Energy'].map(k=>chip('mv',k,k,F.mv.includes(k))).join('')}</div>
+    <label>Pokémon type</label><div class="chips">${CLR.map(k=>`<button class="pipb ${F.col.includes(k)?'on':''}" title="${CLRN[k]}" onclick="fxDFTog('col','${k}')">${symImg(k)}</button>`).join('')}</div></div>
     <p class="mut" style="margin:10px 0 4px"><b>${sum(hits.map(x=>x.e))}</b> of ${sum(ents.map(x=>x.e))} cards match${fxDFOn(F)?' · '+esc(fxDFLabel(F)):''}</p>
-    <div>${hits.slice(0,80).map(({e,c})=>`<div class="res" onclick="showCard(${esc(JSON.stringify(e.name))})"><span>${e.qty}× ${esc(e.name)} ${costHtml(c.cost||'')}<br><span class="mut" style="font-size:12px">${esc(c.type||'')}</span></span></div>`).join('')||'<p class="mut">Nothing matches.</p>'}</div>`;
+    <div>${hits.slice(0,80).map(({e,c})=>`<div class="res" onclick="showCard(${esc(JSON.stringify(e.name))})"><span>${e.qty}× ${esc(e.name)}<br><span class="mut" style="font-size:12px">${esc(c.type||'')}</span></span></div>`).join('')||'<p class="mut">Nothing matches.</p>'}</div>`;
   if(again&&$('#dfres')){$('#dfres').innerHTML=body;return}
-  openM(`<h3>🔍 Search ${esc(RO?fxDeckTitle(d):d.name)}</h3><input id="dfq" type="search" placeholder="Name, type or rules text (e.g. flying, draw)…" style="width:100%" value="${esc(F.q)}" oninput="V.df.q=this.value;render();fxDeckFind(true)"><div id="dfres" style="margin-top:8px">${body}</div>
+  openM(`<h3>🔍 Search ${esc(RO?fxDeckTitle(d):d.name)}</h3><input id="dfq" type="search" placeholder="Name, type or text (e.g. draw, search)…" style="width:100%" value="${esc(F.q)}" oninput="V.df.q=this.value;render();fxDeckFind(true)"><div id="dfres" style="margin-top:8px">${body}</div>
   <div class="row"><button onclick="fxDFClear()">Clear all</button><button class="pri" onclick="closeM()">Show on the deck page</button></div>`);setTimeout(()=>$('#dfq')?.focus(),50)}
 
 
 
 /* Give n not-yet-verified copies of a card the printing p (copy 1 first, then copies 2+ in c.cps). Verified copies are never replaced. Returns how many were set. */
 const fxPriceOf=p=>p&&p.prices?{n:p.prices.usd||'',f:p.prices.usd_foil||'',e:p.prices.usd_etched||''}:null;
-function fxSetCopies(e,p,n){if(!e||!p||fxBasic(e))return 0;let k=0;const pr={set:p.set,setName:p.set_name,cn:p.collector_number,scryId:p.id,art:sImg(p),art2:sImg2(p)};
+function fxSetCopies(e,p,n){if(!e||!p||fxBasic(e))return 0;let k=0;const pr=Object.assign({set:p.set,setName:p.set_name,cn:p.collector_number,scryId:p.id,art:sImg(p),art2:sImg2(p)},fxRar(p));
   if(n>0&&!e.verified){Object.assign(e,pr,{verified:true});ART[e.name]=pr.art||ART[e.name]||'';ART2[e.name]=pr.art2||'';e.price=null;e.priceAt='';fxSetPrice(e,p);k++}
   e.cps=e.cps||[];for(let i=0;i<e.qty-1&&k<n;i++){if(!e.cps[i]){e.cps[i]=Object.assign({},pr,fxPriceOf(p)?{price:fxPriceOf(p),priceAt:today()}:{});k++}}while(e.cps.length&&!e.cps[e.cps.length-1])e.cps.pop();if(!e.cps.length)delete e.cps;return k}
 /* gold ✓ = every copy verified, silver ✓ = some, none → 🎨. Basic lands and custom cards have no check at all. */
 const fxVerState=c=>!c||c.custom||fxBasic(c)||!isReal(c)?null:(n=>n>=c.qty?'all':n>0?'some':'none')(fxCopyList(c).filter(Boolean).length);
 const fxUnverifiedCopies=e=>e&&!fxBasic(e)?fxCopyList(e).filter(x=>!x).length:0;
 /* ---------- Several copies of a card: each copy can have its own verified artwork (copy 1 = the card's own printing, copies 2+ in c.cps). Basic lands never need verifying. ---------- */
-const fxBasic=c=>!!c&&(c.type==='Basic Land'||/^Basic\b.*Land/i.test(c.type||''));
+const fxBasic=c=>!!c&&c.type==='Basic Energy'; /* basic Energy: unlimited copies, no artwork check */
 const fxCopiesOn=c=>!!c&&isReal(c)&&!c.custom&&c.qty>1&&!!findCard(c.name);
-const fxCopyList=c=>{const L=[c.verified&&c.set?{set:c.set,setName:c.setName,cn:c.cn,scryId:c.scryId,art:c.art||ART[c.name]}:null];for(let k=1;k<c.qty;k++)L.push((c.cps||[])[k-1]||null);return L};
+const fxCopyList=c=>{const L=[c.verified&&c.set?{set:c.set,setName:c.setName,cn:c.cn,scryId:c.scryId,art:c.art||ART[c.name],prar:c.prar||'',setSize:c.setSize||null}:null];for(let k=1;k<c.qty;k++)L.push((c.cps||[])[k-1]||null);return L};
 function fxCopiesRow(c){const L=fxCopyList(c),v=L.filter(Boolean);return `${v.length} of ${c.qty} copies verified${v.length?' <span style="color:var(--gold)">✓</span>':''}<br><span class="mut" style="font-weight:400;font-size:12px">${v.length?esc([...new Set(v.map(x=>`${x.setName} #${x.cn}`))].join(' · ')):'tap the card to choose each copy’s artwork'}</span>`}
 function fxCopiesOpen(name,force){const c=findCard(name);if(!c||!fxCopiesOn(c)||RO)return false;const L=fxCopyList(c);
-  openM(`<button onclick="showCard(${esc(JSON.stringify(c.name))})">← Back</button><h3>Your ${c.qty} copies of ${esc(c.name)}</h3><p class="mut">Each copy can be a different printing. Tap a copy to choose its artwork; <b>?</b> means ${fxBasic(c)?'no artwork chosen yet (basic lands don’t need it)':'that copy isn’t verified yet'}.</p>
+  openM(`<button onclick="showCard(${esc(JSON.stringify(c.name))})">← Back</button><h3>Your ${c.qty} copies of ${esc(c.name)}</h3><p class="mut">Each copy can be a different printing. Tap a copy to choose its artwork; <b>?</b> means ${fxBasic(c)?'no artwork chosen yet (basic Energy doesn’t need it)':'that copy isn’t verified yet'}.</p>
   <div class="grid">${L.map((x,k)=>`<div class="tile" onclick="artPicker(${esc(JSON.stringify(c.name))},${k})"><div class="art">${x&&x.art?`<img src="${esc(x.art)}" alt=""><span class="vf" title="Artwork verified">✓</span>`:'<div class="qbox">?</div>'}</div><div class="nm setcap"><b>Copy ${k+1}</b><span>${x?esc(`${x.setName||''} · ${String(x.set||'').toUpperCase()} #${x.cn||''}`):'not verified yet'}</span></div></div>`).join('')}</div>
   ${L[0]&&!fxBasic(c)&&L.some(x=>!x)?`<div class="row"><button class="pri" onclick="fxCopiesSame(${esc(JSON.stringify(c.name))})">Use copy 1’s artwork for the ${(n=>n+' unverified '+(n===1?'copy':'copies'))(L.filter(x=>!x).length)}</button></div>`:''}
   ${artOf(c.name)?`<div class="row"><button onclick="zoom(${esc(JSON.stringify(c.name))})">⛶ View the card full screen</button></div>`:''}`,()=>showCard(c.name));return true}
 /* copies screen: give every unverified copy copy 1's verified printing (asks first; verified copies are never changed) */
 async function fxCopiesSame(name){const c=findCard(name);if(!c||!c.verified||RO)return;const n=fxUnverifiedCopies(c);if(!n)return;
   if(!(await ask(`Use copy 1’s artwork (${c.setName} · ${String(c.set||'').toUpperCase()} #${c.cn}) for the ${n} unverified ${n===1?'copy':'copies'} of ${c.name}?\n\nCopies that are already verified stay as they are.\n\nOK = Use it\nCancel = Go back`)))return;
-  c.cps=c.cps||[];let k=0;for(let i=0;i<c.qty-1;i++){if(!c.cps[i]){c.cps[i]={set:c.set,setName:c.setName,cn:c.cn,scryId:c.scryId,art:c.art||ART[c.name]||'',art2:c.art2||ART2[c.name]||''};if(c.price){c.cps[i].price=c.price;c.cps[i].priceAt=c.priceAt||today()}k++}}
+  c.cps=c.cps||[];let k=0;for(let i=0;i<c.qty-1;i++){if(!c.cps[i]){c.cps[i]={set:c.set,setName:c.setName,cn:c.cn,scryId:c.scryId,art:c.art||ART[c.name]||'',art2:c.art2||ART2[c.name]||'',prar:c.prar||'',setSize:c.setSize||null};if(c.price){c.cps[i].price=c.price;c.cps[i].priceAt=c.priceAt||today()}k++}}
   logEdit(c.name,'Printing (copies)',`${k} copies not verified`,`${c.setName} #${c.cn} ✓ ×${k} (same as copy 1)`);save();toast(`✓ ${k} ${k===1?'copy':'copies'} verified`);fxCopiesOpen(c.name,true)}
 /* finish chosen with an artwork (artwork picker): finishes the printing comes in; default = Normal if owned, else a finish already owned; saving makes sure that many copies have that finish (moving them from another finish, logged) */
 const fxPFins=p=>[...new Set(((p&&p.finishes)||['nonfoil']).map(f=>finMap[f]||f))];
@@ -1690,7 +1555,7 @@ function fxFinEnsure(e,fin,n,p){if(!e||!fin)return;const fm=finMapOf(e),have=fm[
   for(const k of order){if(!need)break;const t=Math.min(need,fm[k]);fm[k]-=t;need-=t;moved+=t}fm[fin]=have+moved;const old=e.finish;e.finish=finStr(fm);if(old!==e.finish)logEdit(e.name,'Finish',old||'Normal',e.finish+' (artwork choice)')}
 async function fxCopySet(c,k,p,fin){if(!(await ask(`Use ${p.set_name} (${String(p.set).toUpperCase()}) #${p.collector_number}${fin?` (${fin})`:''} for copy ${k+1} of ${c.name}?`)))return;fxFinEnsure(c,fin,1,p);
   c.cps=c.cps||[];while(c.cps.length<k)c.cps.push(null);const old=c.cps[k-1];
-  c.cps[k-1]={set:p.set,setName:p.set_name,cn:p.collector_number,scryId:p.id,art:sImg(p),art2:sImg2(p)};if(fxPriceOf(p)){c.cps[k-1].price=fxPriceOf(p);c.cps[k-1].priceAt=today()}
+  c.cps[k-1]=Object.assign({set:p.set,setName:p.set_name,cn:p.collector_number,scryId:p.id,art:sImg(p),art2:sImg2(p)},fxRar(p));if(fxPriceOf(p)){c.cps[k-1].price=fxPriceOf(p);c.cps[k-1].priceAt=today()}
   logEdit(c.name,`Printing (copy ${k+1})`,old?`${old.setName} #${old.cn} ✓`:'(not verified)',`${p.set_name} #${p.collector_number} ✓`);save();toast(`Copy ${k+1} verified`);fxCopiesOpen(c.name,true)}
 
 
@@ -1710,23 +1575,34 @@ function fxAiTog(k,open){if(open){try{localStorage.setItem('ptcg_aiopt_v1',k)}ca
 function fxLastSrcQ(q){let s='';try{s=localStorage.getItem('ptcg_lastsrc_v1')||''}catch(e){}if(!s||isCustomSrc(s))return q;const G=srcData(),g=srcGroup(s);
   if(s==='Singles Orders')return Object.assign(q,{grp:'Singles Orders',sel:'Singles Orders'});if(G[g]&&G[g].includes(s))return Object.assign(q,{grp:g,sel:s});return q}
 /* Decks list: a color strip (the deck's colors — commander identity for commander decks) and a small picture of the commander / main card */
-const FXCOLHEX={W:'#f3ecc8',U:'#2f7fd0',B:'#6d5a78',R:'#d8402f',G:'#2f9a5a'};
-function fxDeckCols(d){const cm=d.commander&&findCard(d.commander);if(cm)return fxCI(cm);const s=new Set();d.cards.forEach(e=>{const c=findCard(e.name)||e;if(!fxBasic(c))fxCI(c).forEach(x=>s.add(x))});return CLR.filter(x=>s.has(x))}
+const FXCOLHEX={G:'#3f9d47',R:'#e0482f',W:'#2f8be0',L:'#f2c21b',P:'#9b59b6',F:'#b5652c',D:'#2f3b46',M:'#8d99a6',Y:'#e86aa6',N:'#b8932f',C:'#d9d9d9'}; /* same colors as ESYM in index.html (this file loads first) */
+function fxDeckCols(d){const s=new Set();d.cards.forEach(e=>{const c=findCard(e.name)||e;if(fxGrp(c)==='Pokémon')fxCI(c).forEach(x=>s.add(x))});return CLR.filter(x=>s.has(x))}
 const fxDeckStrip=d=>{const c=fxDeckCols(d);return `<div class="dkstrip" title="${c.length?esc(c.map(x=>CLRN[x]).join(', ')):'Colorless'}">${(c.length?c:['C']).map(x=>`<i style="background:${FXCOLHEX[x]||'#9a9aa6'}"></i>`).join('')}</div>`};
-function fxDeckThumb(d){let n=d.commander&&artOf(d.commander)?d.commander:'';if(!n){const e=d.cards.map(e=>({e,c:findCard(e.name)})).filter(x=>x.c&&!/Land/.test(x.c.type||'')&&artOf(x.c.name)).sort((a,b)=>(parseFloat(b.c.cmc)||0)-(parseFloat(a.c.cmc)||0))[0];n=e?e.c.name:''}
+/* the deck's picture: its biggest Pokémon (most HP) */
+function fxDeckThumb(d){let n='';{const e=d.cards.map(e=>({e,c:findCard(e.name)})).filter(x=>x.c&&artOf(x.c.name)).sort((a,b)=>(fxGrp(b.c)==='Pokémon')-(fxGrp(a.c)==='Pokémon')||(+b.c.hp||0)-(+a.c.hp||0))[0];n=e?e.c.name:''}
   const u=n&&artOf(n);return u?`<img class="dkthumb" loading="lazy" src="${esc(u)}" alt="">`:`<div class="dkthumb" style="display:flex;align-items:center;justify-content:center;font-size:22px">🃏</div>`}
 /* Card without a picture: a card-shaped frame tinted with its colors, showing name, mana cost and type */
-function fxPh(c){c=c||{};const ci=fxCI(c),hex=ci.map(x=>FXCOLHEX[x]),bg=hex.length>1?`linear-gradient(135deg,${hex.join(',')})`:hex[0]?`linear-gradient(160deg,${hex[0]},#1b1924)`:/Land/.test(c.type||'')?'linear-gradient(160deg,#8a7a5a,#2b261d)':'linear-gradient(160deg,#9a9aa6,#2a2a33)';
-  return `<div class="phc" style="--phbg:${bg}"><div class="pht"><span>${esc(c.name||'')}</span><span>${c.cost&&c.cost!=='None'?costHtml(c.cost):''}</span></div><div class="phc-art">${c.custom?'★':/Land/.test(c.type||'')?'⛰':'🂠'}</div><div class="phy">${esc([c.type,c.subtype&&c.subtype!=='None'?c.subtype:''].filter(Boolean).join(' — '))}</div></div>`}
-/* ---------- Collection: “⚙ Filter & sort” window (type and color chips, sort) ---------- */
-function fxFilterPop(){const L=D.cards,cnt=(k,v)=>L.filter(c=>k==='type'?c.type===v:String(c.colors).includes(v)).length,types=[...new Set(L.map(c=>c.type))].sort();
-  const chip=(k,v,lab,n)=>`<button class="fc ${V[k]===v?'on':''}" onclick="V.${k}=V.${k}===${esc(JSON.stringify(v))}?'':${esc(JSON.stringify(v))};render();fxFilterPop()">${lab}${n!=null?` <span style="opacity:.7">${n}</span>`:''}</button>`;
-  const shown=()=>{const q=(V.q||'').toLowerCase();return L.filter(c=>(!q||c.name.toLowerCase().includes(q)||String(c.text||'').toLowerCase().includes(q))&&(!V.type||(V.type==='__custom'?c.custom:V.type==='__unknown'?c.legMiss&&!c.custom:c.type===V.type))&&(!V.color||String(c.colors).includes(V.color))).length};
+function fxPh(c){c=c||{};const ci=fxCI(c),hex=ci.map(x=>FXCOLHEX[x]),bg=hex.length>1?`linear-gradient(135deg,${hex.join(',')})`:hex[0]?`linear-gradient(160deg,${hex[0]},#1b1924)`:fxGrp(c)==='Trainer'?'linear-gradient(160deg,#5a6f8a,#1d232b)':'linear-gradient(160deg,#9a9aa6,#2a2a33)';
+  return `<div class="phc" style="--phbg:${bg}"><div class="pht"><span>${esc(c.name||'')}</span><span>${c.hp?esc(c.hp)+' HP':''}</span></div><div class="phc-art">${c.custom?'★':fxGrp(c)==='Energy'?'⚡':fxGrp(c)==='Trainer'?'🎒':'🂠'}</div><div class="phy">${esc([c.type,c.subtype&&c.subtype!=='None'?c.subtype:''].filter(Boolean).join(' — '))}</div></div>`}
+/* ---------- Collection: “⚙ Filter & sort” window (card type, Pokémon type, stage, regulation mark, special cards, sort) ---------- */
+const FXFK=['color','stage','reg','spec','dex'],fxFiltN=()=>(V.type?1:0)+FXFK.filter(k=>V[k]).length;
+const FXSPEC={special:'★ Secret & special art',ace:'ACE SPEC',graded:'Graded',cond:'Condition set',nocond:'Condition not set'};
+const fxSpecOK=(c,k)=>k==='special'?!!fxSpecial(c):k==='ace'?!!c.ace:k==='graded'?(c.copy||[]).some(x=>x&&x.co):k==='cond'?(c.copy||[]).some(x=>x&&x.cond):k==='nocond'?isReal(c)&&!c.custom&&Array.from({length:c.qty},(_,i)=>fxCopyInfo(c,i)).some(x=>!x.cond):true;
+function fxFilt(c,q){q=q==null?(V.q||'').toLowerCase():q;return (!q||c.name.toLowerCase().includes(q)||String(c.text||'').toLowerCase().includes(q))&&(!V.type||(V.type==='__custom'?c.custom:V.type==='__unknown'?c.legMiss&&!c.custom:c.type===V.type))
+  &&(!V.color||String(c.colors).split('/').includes(V.color))&&(!V.stage||c.stage===V.stage)&&(!V.reg||c.reg===V.reg)&&(!V.spec||fxSpecOK(c,V.spec))&&(!V.dex||+c.dex===+V.dex)}
+const fxFiltChips=()=>[['color',V.color],['stage',V.stage],['reg',V.reg&&'Regulation '+V.reg],['spec',FXSPEC[V.spec]],['dex',V.dex&&(V.dexName||'Pokédex #'+V.dex)]].filter(x=>x[1]).map(([k,l])=>`<span>${esc(l)} <button onclick="V.${k}='';render()" aria-label="Remove">✕</button></span>`).join('');
+function fxFilterPop(){const L=D.cards,types=[...new Set(L.map(c=>c.type))].sort((a,b)=>FXPTYPES.indexOf(a)-FXPTYPES.indexOf(b)),cnt=f=>L.filter(f).length;
+  const chip=(k,v,lab,n)=>n===0&&V[k]!==v?'':`<button class="fc ${V[k]===v?'on':''}" onclick="V.${k}=V.${k}===${esc(JSON.stringify(v))}?'':${esc(JSON.stringify(v))};render();fxFilterPop()">${lab}${n!=null?` <span style="opacity:.7">${n}</span>`:''}</button>`;
+  const shown=()=>L.filter(c=>fxFilt(c)).length,regs=[...new Set(L.map(c=>c.reg).filter(Boolean))].sort(),stages=['Basic','Stage 1','Stage 2',...new Set(L.map(c=>c.stage).filter(x=>x&&!/^(Basic|Stage [12])$/.test(x)))];
   const body=`<div class="fpop"><h3 style="margin:0">Filter &amp; sort</h3>
-  <h4>Card type</h4><div class="chips">${types.map(t=>chip('type',t,esc(t),cnt('type',t))).join('')}${L.some(c=>c.custom)?chip('type','__custom','★ Custom cards',L.filter(c=>c.custom).length):''}${L.some(c=>c.legMiss&&!c.custom)?chip('type','__unknown','? Not found on TCGdex',L.filter(c=>c.legMiss&&!c.custom).length):''}</div>
-  <h4>Color</h4><div class="chips">${['White','Blue','Black','Red','Green','Colorless','Land'].map(x=>chip('color',x,esc(x),cnt('color',x))).join('')}</div>
+  <h4>Card type</h4><div class="chips">${types.map(t=>chip('type',t,esc(t),cnt(c=>c.type===t))).join('')}${chip('type','__custom','★ Custom cards',cnt(c=>c.custom))}${chip('type','__unknown','? Not found on TCGdex',cnt(c=>c.legMiss&&!c.custom))}</div>
+  <h4>Pokémon type</h4><div class="chips">${CLR.map(k=>chip('color',CLRN[k],symImg(k)+' '+esc(CLRN[k]),cnt(c=>String(c.colors).split('/').includes(CLRN[k])))).join('')}</div>
+  <h4>Stage</h4><div class="chips">${stages.map(x=>chip('stage',x,esc(x),cnt(c=>c.stage===x))).join('')}</div>
+  ${regs.length?`<h4>Regulation mark</h4><div class="chips">${regs.map(x=>chip('reg',x,esc(x),cnt(c=>c.reg===x))).join('')}</div>`:''}
+  <h4>Collector</h4><div class="chips">${Object.entries(FXSPEC).map(([k,l])=>chip('spec',k,esc(l),cnt(c=>fxSpecOK(c,k)))).join('')}</div>
+  ${V.dex?`<h4>Pokémon</h4><div class="chips">${chip('dex',V.dex,esc(V.dexName||'#'+V.dex))}</div>`:''}
   <h4>Sort by</h4><select style="width:100%" onchange="fxSetSort(this.value);render();fxFilterPop()">${FXSORT.map(([k,l])=>`<option value="${k}" ${fxSortKey()===k?'selected':''}>${esc(l.replace(/^Sort: /,''))}</option>`).join('')}</select>
-  <div class="row" style="margin-top:16px"><button onclick="V.type=V.color='';fxSetSort('');render();fxFilterPop()">Clear all</button><button class="pri" onclick="closeM()">Show ${shown()} card${shown()===1?'':'s'}</button></div></div>`;
+  <div class="row" style="margin-top:16px"><button onclick="V.type='';FXFK.forEach(k=>V[k]='');fxSetSort('');render();fxFilterPop()">Clear all</button><button class="pri" onclick="closeM()">Show ${shown()} card${shown()===1?'':'s'}</button></div></div>`;
   if($('#modal').classList.contains('open')&&$('.fpop')){KEEPSCROLL=true;openM(body)}else openM(body)}
 
 /* ---------- send my collection to my other device ---------- */
@@ -1741,30 +1617,30 @@ function fxGotDevice(j){const same=D.uid&&j.uid===D.uid,empty=!D.cards.length&&!
   ${empty?'':same?(newer?'<p>The file is <b>newer</b> than this device. Updating replaces what is here with it.</p>':'<p style="color:#ff6b6b"><b>⚠ This device has newer changes than the file.</b> Updating would lose them. Usually you want to send from <i>this</i> device to the other one instead.</p>'):`<p style="color:#f39c12">This device has a <b>different collection</b> (${fxWho(D.owner,D.uid)}). Updating replaces it with the one in the file — back it up first if you want to keep it.</p>`}`;
   fxAsk(empty?'Your collection from another device':'Update this device?',body,[{t:empty?'Use it on this device':'Update this device',cls:same&&!newer?'danger':'pri',fn:async()=>{if(D.cards.length&&!same&&!(await ask('Replace the collection on this device? It cannot be undone unless you have a backup.')))return;delete j.xfer;fxRestore(j)}},{t:'Cancel'}])}
 
-/* ---------- deck rules: legality, copy limits, commander colors, deck size ---------- */
-// Color identity (Commander rule 903.4): every colored mana symbol in the mana cost and rules text (reminder text in parentheses doesn't count).
-// Scryfall's color_identity (c.ci) is used when known; otherwise it is worked out from the card, plus any color names in the "colors" field.
-function fxCI(c){if(!c)return [];if(Array.isArray(c.ci))return c.ci;const out=new Set();
-  String(c.colors||'').split(/[\/,\s]+/).forEach(x=>{if(N2L[x])out.add(N2L[x])});
-  const txt=String(c.cost||'')+' '+String(c.text||'').replace(/\([^)]*\)/g,' ');(txt.match(/\{[^}]+\}/g)||[]).forEach(m=>(m.match(/[WUBRG]/g)||[]).forEach(x=>out.add(x)));
-  return ['W','U','B','R','G'].filter(x=>out.has(x))}
+/* ---------- deck rules: legality, copy limits, Basic Pokémon, ACE SPEC / Radiant, evolution lines, deck size ---------- */
+// A card's Pokémon types as energy letters (G R W L P F D M Y N C): TCGdex's types (c.ci) when known, else the names in “colors”.
+function fxCI(c){if(!c)return [];if(Array.isArray(c.ci)&&c.ci.length)return c.ci;const out=new Set();
+  String(c.colors||'').split(/[\/,\s]+/).forEach(x=>{if(N2L[x])out.add(N2L[x])});return CLR.filter(x=>out.has(x))}
 const fxIdCols=c=>fxCI(c);
-function fxCardIssues(c,qty,F,cmdC){if(!F||!c)return [];const out=[],st=F.leg&&c.leg?c.leg[F.leg]:undefined,cap=copyCap(c,F);
+function fxCardIssues(c,qty,F){if(!F||!c)return [];const out=[],st=F.leg&&c.leg?c.leg[F.leg]:undefined,cap=copyCap(c,F);
   if(c.custom&&F.leg)out.push({kind:'custom',title:'Custom card',msg:`${c.name} is marked as a custom card (a proxy, homebrew or playtest card). Custom cards aren’t legal in ${F.k} games or events — fine for casual play with friends who agree.`});
   else if(c.legMiss&&!c.custom&&!c.leg)out.push({kind:'unknown',title:'Not found on TCGdex',msg:`TCGdex doesn’t recognise “${c.name}”, so its rules can’t be checked.${c.legSug?` Did you mean ${c.legSug}?`:''} It may be misspelled, or it may be a custom card.`});
-  if(F.leg&&c.leg&&st==='b')out.push({kind:'banned',title:`Banned in ${F.k}`,msg:`${c.name} is on the ${F.k} banned list, so a deck that includes it can’t be played in ${F.k} games or events.`});
-  else if(F.leg&&c.leg&&!st)out.push({kind:'notlegal',title:`Not legal in ${F.k}`,msg:`${c.name} isn’t part of the ${F.k} card pool${/Standard|Alchemy/.test(F.k)?' — it has rotated out, or was never in a set that is legal there':/Pauper/.test(F.k)?' — it has never been printed at common':F.k==='Pioneer'?' — it was only printed before Return to Ravnica (2012)':F.k==='Modern'?' — it was only printed before Eighth Edition (2003)':F.k==='Premodern'?' — it wasn’t printed between Fourth Edition and Scourge':''}.`});
-  if(qty>cap&&cap<999)out.push(st==='r'?{kind:'restricted',title:`Restricted in ${F.k}`,msg:`${c.name} is on the ${F.k} restricted list: a deck may include only 1 copy. This deck has ${qty}.`,cap}:{kind:'copies',title:`Too many copies (${qty})`,msg:`${F.single?F.k+' is a singleton format: only 1 copy of each card, except basic lands.':F.k+' allows up to '+cap+' copies of a card, except basic lands.'} This deck has ${qty}.`,cap});
-  if(F.cmd&&cmdC&&norm(c.name)!==norm(cmdC.name)){const cc=fxIdCols(cmdC);if(!okColor(c,cc))out.push({kind:'color',title:'Outside the commander’s colors',msg:`${F.k} decks may only use cards inside the ${F.cmdLabel.toLowerCase()}’s color identity (${cc.length?cc.map(x=>CLRN[x]).join(', '):'colorless'}). ${c.name} is ${fxCI(c).map(x=>CLRN[x]).join('/')||'colorless'}.`})}
+  if(F.leg&&c.leg&&st!=='l'&&!fxBasic(c))out.push({kind:'notlegal',title:`Not legal in ${F.k}`,msg:`${c.name} isn’t legal in ${F.k}${F.k==='Standard'?(c.reg?` — regulation mark ${c.reg} has rotated out`:' — it has rotated out')+(fxGrp(c)==='Pokémon'?'':', and no reprint with a current mark is known'):F.k==='Expanded'?' — it was printed before Black & White, or it is on the Expanded banned list':''}.`});
+  if(qty>cap&&cap<999)out.push({kind:'copies',title:`Too many copies (${qty})`,msg:`${F.k} allows up to ${cap} cards with the same name, except basic Energy. This deck has ${qty}.`,cap});
   return out}
-function deckIssues(i,Fo){const d=D.decks[i],F=Fo||(d&&dfmt(d.format));if(!d||!F)return [];const L=fxDeckCards(i),tot=fxMainN(L),sd=fxSideN(L),ign=Fo&&Fo.k!==d.format?[]:(d.ok||[]),out=[],cmdC=d.commander&&findCard(d.commander),
-  add=(card,x,fixes)=>out.push(Object.assign({card,fixes,ign:ign.includes(x.kind+'|'+norm(card||''))},x));
-  if(tot>F.n)add('',{kind:'size',title:`${tot} cards — ${F.k} decks hold ${F.n}`,msg:`${F.single?F.k+' decks must have exactly '+F.n+' cards.':'This app keeps '+F.k+' decks at '+F.n+' cards.'} This deck has ${tot-F.n} too many.`},[{t:'Open the card picker',a:'pick'}]);
-  if(sd&&F.single)add('',{kind:'side',title:`${sd} side card${sd>1?'s':''} — ${F.k} has no side deck`,msg:`${F.k} decks are exactly ${F.n} cards with no side deck. Move the side cards into the deck or take them out.`},[{t:'Open the card picker',a:'pick'}]);
-  else if(sd>FXSIDEMAX)add('',{kind:'side',title:`${sd} side cards — up to ${FXSIDEMAX}`,msg:`A side deck holds up to ${FXSIDEMAX} cards. This one has ${sd-FXSIDEMAX} too many.`},[{t:'Open the card picker',a:'pick'}]);
-  if(F.cmd){if(!d.commander)add('',{kind:'nocmd',title:`No ${F.cmdLabel.toLowerCase()} chosen`,msg:`${F.k} decks are built around a ${F.cmdLabel.toLowerCase()} (${F.cmdRule}). Choose one so the color rules can be checked.`},[{t:'Choose one',a:'edit'}]);
-    else if(cmdC&&!cmdOK(cmdC,F))add(d.commander,{kind:'badcmd',title:`${cmdC.name} can’t be the ${F.cmdLabel.toLowerCase()}`,msg:`In ${F.k} the ${F.cmdLabel.toLowerCase()} must be ${F.cmdRule}. ${cmdC.name} is a ${cmdC.type}.`},[{t:'Choose another',a:'edit'}])}
-  L.forEach(e=>{const c=findCard(e.name);if(!c)return;fxCardIssues(c,e.qty,F,cmdC).forEach(x=>add(c.name,x,x.kind==='unknown'?[...(c.legSug?[{t:'Use '+c.legSug,a:'sug'}]:[]),{t:c.legSug?'Something else':'Find a match',a:'match'},{t:'Mark as custom card',a:'custom'}]:x.cap?[{t:`Reduce to ${x.cap}`,a:'cut',n:e.qty-x.cap}]:[{t:'Remove from deck',a:'cut',n:e.qty}]))});
+function deckIssues(i,Fo){const d=D.decks[i],F=Fo||(d&&dfmt(d.format));if(!d||!F)return [];const L=fxDeckCards(i),tot=fxMainN(L),sd=fxSideN(L),ign=Fo&&Fo.k!==d.format?[]:(d.ok||[]),out=[],
+  add=(card,x,fixes)=>out.push(Object.assign({card,fixes,ign:ign.includes(x.kind+'|'+norm(card||''))},x)),pick=[{t:'Open the card picker',a:'pick'}];
+  const M=L.filter(e=>fxMainQ(e)>0).map(e=>({e,q:fxMainQ(e),c:findCard(e.name)})).filter(x=>x.c),has=n=>M.some(x=>norm(x.c.name)===norm(n));
+  if(tot>F.n)add('',{kind:'size',title:`${tot} cards — ${F.k} decks hold exactly ${F.n}`,msg:`Pokémon decks have exactly ${F.n} cards. This deck has ${tot-F.n} too many.`},pick);
+  if(sd)add('',{kind:'side',title:`${sd} side card${sd>1?'s':''} — Pokémon decks have no side deck`,msg:`Move the side cards into the deck or take them out.`},pick);
+  // at least 1 Basic Pokémon (skipped while a Pokémon's stage isn't known yet)
+  const pk=M.filter(x=>fxGrp(x.c)==='Pokémon');if(tot&&!pk.some(x=>/^Basic/.test(x.c.stage||x.c.subtype||''))&&!pk.some(x=>!x.c.stage&&!x.c.custom))add('',{kind:'nobasic',title:'No Basic Pokémon',msg:'Every Pokémon deck needs at least 1 Basic Pokémon — you start the game by putting one into play.'},pick);
+  // 1 ACE SPEC and 1 Radiant Pokémon per deck, across all names
+  [['ace','ACE SPEC card'],['radiant','Radiant Pokémon']].forEach(([k,lab])=>{const X=M.filter(x=>x.c[k]),n=sum(X,x=>x.q);if(n>1)add('',{kind:k,title:`${n} ${lab}s — only 1 allowed`,msg:`A deck may include only 1 ${lab} in total. This deck has ${X.map(x=>x.q+'× '+x.c.name).join(', ')}.`},pick)});
+  // evolution lines: something to evolve from (Rare Candy can skip a Stage 1)
+  const candy=has('Rare Candy');pk.forEach(({c})=>{if(!c.evo||has(c.evo))return;const s2=/^Stage 2/.test(c.stage||'');
+    add(c.name,{kind:'evo',title:`${c.name} has nothing to evolve from`,msg:s2&&candy?`${c.name} evolves from ${c.evo}, which isn’t in the deck. Rare Candy can evolve it straight from its Basic Pokémon instead — make sure that Basic is in the deck.`:`${c.name} evolves from ${c.evo}, which isn’t in the deck, so it can’t be put into play.`},[{t:'Open the card picker',a:'pick'},{t:'Remove from deck',a:'cut',n:fxMainQ(L.find(e=>norm(e.name)===norm(c.name))||{qty:0})}])});
+  L.forEach(e=>{const c=findCard(e.name);if(!c)return;fxCardIssues(c,e.qty,F).forEach(x=>add(c.name,x,x.kind==='unknown'?[...(c.legSug?[{t:'Use '+c.legSug,a:'sug'}]:[]),{t:c.legSug?'Something else':'Find a match',a:'match'},{t:'Mark as custom card',a:'custom'}]:x.cap?[{t:`Reduce to ${x.cap}`,a:'cut',n:e.qty-x.cap}]:[{t:'Remove from deck',a:'cut',n:e.qty}]))});
   return out}
 function fxIssueTag(d){const i=D.decks.indexOf(d),L=deckIssues(i),a=L.filter(x=>!x.ign).length,g=L.length-a;
   if(d.override)return `<br><button class="ovtag" onclick="event.stopPropagation();V.deck=${i};render();fxIssues(${i})">⛔ Override on — not legal for ${esc(d.format)}${L.length?' · '+fxPl(L.length,'rule issue'):''} · View</button>`;
@@ -1784,7 +1660,7 @@ async function fxFix(i,k,j){const x=(window.FXISS||[])[k],d=D.decks[i];if(!x)ret
   const f=x.fixes[j];if(f.a==='match')return fxMatchUnknown(x.card,()=>{render();fxIssues(i)});if(f.a==='sug')return fxUseSug(x.card,()=>{render();fxIssues(i)});if(f.a==='custom'){fxSetCustom(x.card,true);return fxIssues(i)}if(f.a==='edit')return fxDeckEdit(i);if(f.a==='pick'){closeM();return fxBuilder(true)}
   if(f.a==='cut'){fxDraftChg(i,x.card,-f.n);toast(`−${f.n} ${x.card} added to the edit list — tap “Done · review” to save`);return fxIssues(i)}}
 
-const fxDeckNeedsLeg=i=>{const d=D.decks[i],F=d&&dfmt(d.format);if(!F||!F.leg)return [];return fxDeckCards(i).map(e=>findCard(e.name)).filter(c=>c&&isReal(c)&&!c.custom&&(!c.leg||F.cmd&&!c.ci)&&!c.legMiss)};
+const fxDeckNeedsLeg=i=>{const d=D.decks[i],F=d&&dfmt(d.format);if(!F||!F.leg)return [];return fxDeckCards(i).map(e=>findCard(e.name)).filter(c=>c&&isReal(c)&&!c.custom&&(!c.leg||!c.pk)&&!c.legMiss)};
 async function fxLegalCheck(i,list,quiet){const d=D.decks[i];if(!d||RO)return true;const need=list||fxDeckNeedsLeg(i);
   if(!need.length){if(d.legPending){d.legPending=false;save();render()}return true}
   const ok=await ensureLegal(need);
@@ -1792,7 +1668,7 @@ async function fxLegalCheck(i,list,quiet){const d=D.decks[i];if(!d||RO)return tr
   if(!d.legPending){d.legPending=true;save()}render();return false}
 /* ---------- Deck page → 🎮 Game modes (owner request): for every deck type, how many of the deck's cards are legal there and whether the whole deck fits its rules (size, copies, commander…); “Switch to …” changes the deck type after approval (card target, sleeve label, rule checks follow). ---------- */
 function fxModeStat(i,F){const d=D.decks[i],L=fxDeckCards(i),n=fxMainN(L);let ok=0,unk=0;
-  L.forEach(e=>{const q=fxMainQ(e);if(!q)return;const c=findCard(e.name);if(!F.leg||c&&(c.type==='Basic Land'||fxBasic(c))){ok+=q;return}if(!c||c.custom)return;if(!c.leg){unk+=q;return}const st=c.leg[F.leg];if(st==='l'||st==='r')ok+=q});
+  L.forEach(e=>{const q=fxMainQ(e);if(!q)return;const c=findCard(e.name);if(!F.leg||c&&fxBasic(c)){ok+=q;return}if(!c||c.custom)return;if(!c.leg){unk+=q;return}const st=c.leg[F.leg];if(st==='l')ok+=q});
   const iss=deckIssues(i,F).filter(x=>!x.ign);return {n,ok,unk,iss,fits:!iss.length&&!unk&&ok===n&&n===F.n}}
 function fxModesBox(i){const d=D.decks[i];if(!d)return '';const cur=dfmt(d.format),R=DFMT.map(F=>({F,s:fxModeStat(i,F)})),fits=R.filter(r=>r.s.fits&&r.F.leg),unk=Math.max(0,...R.map(r=>r.s.unk));
   const row=({F,s})=>{const me=cur&&F.k===cur.k,short=s.n<F.n?F.n-s.n:0;
@@ -1805,7 +1681,7 @@ function fxModesBox(i){const d=D.decks[i];if(!d)return '';const cur=dfmt(d.forma
   ${gs.map(g=>`<p class="mut" style="margin:10px 0 2px;font-size:12px;text-transform:uppercase">${esc(g)}</p>`+R.filter(r=>r.F.g===g).map(row).join('')).join('')}</details>`}
 async function fxModeCheck(i){const L=fxDeckCards(i).map(e=>findCard(e.name)).filter(c=>c&&isReal(c)&&!c.custom&&!c.leg&&!c.legMiss);if(!L.length)return render();toast('Checking legality…');await fxLegalCheck(i,L);render()}
 async function fxModeSet(i,k){const d=D.decks[i],F=dfmt(k),O=dfmt(d.format);if(!d||!F||RO)return;const s=fxModeStat(i,F),sl=sleeveOf(d);
-  const lines=[`Card target: ${O?O.n:'—'} → ${F.n}${F.single?' (exactly, 1 copy of each card except basic lands)':` (up to ${F.max||4} copies of a card)`}`];
+  const lines=[`Card target: ${O?O.n:'—'} → ${F.n}${F.single?' (exactly, 1 copy of each card except basic Energy)':` (up to ${F.max||4} copies of a card)`}`];
   if(F.leg)lines.push(`${s.ok} of ${s.n} cards are legal in ${F.k}${s.unk?` (${s.unk} not checked yet)`:''}`);
   if(F.cmd)lines.push(d.commander?`${F.cmdLabel}: ${d.commander}${findCard(d.commander)&&!cmdOK(findCard(d.commander),F)?` — can’t be the ${F.cmdLabel.toLowerCase()} in ${F.k} (${F.cmdRule})`:''}`:`You’ll need to choose a ${F.cmdLabel.toLowerCase()} (${F.cmdRule})`);
   if(sl)lines.push(`Sleeves label: ${sleeveLabel(d.name,F.k)}`);
@@ -1824,7 +1700,7 @@ function fxLegalBox(i){const d=D.decks[i],need=fxDeckNeedsLeg(i);
 /* ---------- cards Scryfall doesn't recognise: find a match, or mark as a custom card ---------- */
 async function fxSetCustom(name,on,ok){const c=findCard(name);if(!c)return;if(!ok&&!(await ask(on?`Mark ${c.name} as a custom card?\n\nIt moves to the Custom cards group and is filed under “Custom Cards”.`:`Unmark ${c.name} as a custom card?`)))return;c.custom=!!on;{const ss=cardSources(c).filter(x=>!isCustomSrc(x));if(on)ss.push(CUSTOM_SRC);c.source=ss.length?ss.join(', '):'None'}if(on){delete c.legMiss;c.leg=null}else{c.legMiss=today()}logEdit(c.name,'Custom card',on?'no':'yes',on?'yes':'no');save();render();toast(on?`${c.name} is now in your Custom cards group — you can add a photo of it`:`${c.name} is no longer marked custom`)}
 function fxUnknownBox(c){if(!c||RO||!findCard(c.name))return '';
-  if(c.custom)return `<div class="sec"><b style="color:#c39bff">★ Custom card</b><p class="mut" style="margin:4px 0">Kept in your Custom cards group. The app doesn’t look it up on Scryfall, and it’s flagged as not legal in official formats. Add your own photo so it shows like any other card — it’s compressed (about 60 KB) and included in your backups and share files.</p><div class="row" style="margin:6px 0 0"><button onclick="fxCustomEdit('${esc(c.name).replace(/'/g,"\\'")}')">✎ Edit card details</button></div><div class="row" style="margin:6px 0 0"><button class="pri" onclick="fxCustomPhoto('${esc(c.name).replace(/'/g,"\\'")}')">📷 ${CIMG[c.name]?'Retake photo':'Take a photo of this card'}</button>${CIMG[c.name]?`<button onclick="fxCustomPhotoDel('${esc(c.name).replace(/'/g,"\\'")}')">Remove photo</button>`:''}</div><button style="margin-top:8px" onclick="fxUnmarkCustom('${esc(c.name).replace(/'/g,"\\'")}')">It’s a real card — unmark</button></div>`;
+  if(c.custom)return `<div class="sec"><b style="color:#c39bff">★ Custom card</b><p class="mut" style="margin:4px 0">Kept in your Custom cards group. The app doesn’t look it up on TCGdex, and it’s flagged as not legal in official formats. Add your own photo so it shows like any other card — it’s compressed (about 60 KB) and included in your backups and share files.</p><div class="row" style="margin:6px 0 0"><button onclick="fxCustomEdit('${esc(c.name).replace(/'/g,"\\'")}')">✎ Edit card details</button></div><div class="row" style="margin:6px 0 0"><button class="pri" onclick="fxCustomPhoto('${esc(c.name).replace(/'/g,"\\'")}')">📷 ${CIMG[c.name]?'Retake photo':'Take a photo of this card'}</button>${CIMG[c.name]?`<button onclick="fxCustomPhotoDel('${esc(c.name).replace(/'/g,"\\'")}')">Remove photo</button>`:''}</div><button style="margin-top:8px" onclick="fxUnmarkCustom('${esc(c.name).replace(/'/g,"\\'")}')">It’s a real card — unmark</button></div>`;
   if(!c.legMiss||c.leg)return '';
   const q=esc(c.name).replace(/'/g,"\\'");
   return `<div class="warn"><b>? TCGdex doesn’t recognise this card</b><p style="margin:4px 0">${c.legSug?`Did you mean <b>${esc(c.legSug)}</b>?`:'It may be misspelled, or it may be a custom card (proxy, homebrew, playtest).'}</p><div class="row" style="margin:0">${c.legSug?`<button class="pri" onclick="fxUseSug('${q}')">Yes — update my card</button>`:''}<button class="${c.legSug?'':'pri'}" onclick="fxMatchUnknown('${esc(c.name).replace(/'/g,"\\'")}')">${c.legSug?'Something else':'Find a match'}</button><button onclick="fxSetCustom('${esc(c.name).replace(/'/g,"\\'")}',true);showCard('${esc(c.name).replace(/'/g,"\\'")}')">Mark as custom card</button></div></div>`}
@@ -1835,7 +1711,7 @@ function fxUnknownList(){const L=D.cards.filter(c=>isReal(c)&&c.legMiss&&!c.leg&
 async function fxMatchUnknown(name,after){const e=findCard(name);if(!e)return;const done=after||(()=>showCard(e.name)),nm=front(e.name);
   openM(`<h3>Finding “${esc(e.name)}”…</h3><p class="mut">Checking TCGdex.</p>`);
   let c=await scry('/cards/named?exact='+encodeURIComponent(nm));
-  if(c&&c.object==='card'){delete e.legMiss;e.leg=legOf(c.legalities);e.legAt=today();fxSetPrice(e,c);if(!ART[e.name]){ART[e.name]=sImg(c);saveArt()}save();if(!verifyEntry(e,c,done)){closeM();toast(`Found it — ${e.name} is now checked`);done()}return}
+  if(c&&c.object==='card'){delete e.legMiss;e.leg=legOf(c.legalities);e.legAt=today();fxPokeSet(e,c);fxSetPrice(e,c);if(!ART[e.name]){ART[e.name]=sImg(c);saveArt()}save();if(!verifyEntry(e,c,done)){closeM();toast(`Found it — ${e.name} is now checked`);done()}return}
   if(c===null&&!navigator.onLine){closeM();return toast('You’re offline — try again when connected')}
   c=await scry('/cards/named?fuzzy='+encodeURIComponent(nm));const ac=await scry('/cards/autocomplete?q='+encodeURIComponent(nm.slice(0,Math.max(3,Math.min(nm.length,12)))));
   const opts=[...new Set([...(c&&c.object==='card'?[c.name]:[]),...((ac&&ac.data)||[])])].slice(0,6);window.FXUNK={name:e.name,done,opts};
@@ -1848,7 +1724,7 @@ async function fxSearchUnknown(){const q=($('#unkq').value||'').trim();if(!q)ret
   document.querySelectorAll('#mbody .res').forEach(x=>x.remove());$('#mbody .f').insertAdjacentHTML('beforebegin',box)}
 async function fxPickMatch(k){const o=FXUNK.opts[k],e=findCard(FXUNK.name);if(!o||!e)return;const c=await scry('/cards/named?exact='+encodeURIComponent(o));if(!c||c.object!=='card')return toast('Couldn’t load that card — check your connection');
   if(!(await ask(`Update your existing card “${e.name}” to “${c.name}”?\n\nQuantity, finishes, sources and decks are kept.`)))return;
-  const old=e.name;renameCard(old,c.name);const n=findCard(c.name)||e;delete n.legMiss;delete n.legSug;n.leg=legOf(c.legalities);n.legAt=today();fxSetPrice(n,c);
+  const old=e.name;renameCard(old,c.name);const n=findCard(c.name)||e;delete n.legMiss;delete n.legSug;n.leg=legOf(c.legalities);n.legAt=today();fxPokeSet(n,c);fxSetPrice(n,c);
   ART[n.name]=sImg(c)||ART[n.name]||'';saveArt();const f=fullDiff(n,c,false);if(f.length)applyDiffs(n,f);save();closeM();toast(`Updated: ${old} → ${c.name}`);(FXUNK.done===undefined?()=>showCard(n.name):()=>{try{FXUNK.done()}catch(_){showCard(n.name)}})()}
 function fxUseSug(name,after){const c=findCard(name);if(!c||!c.legSug)return fxMatchUnknown(name,after);window.FXUNK={name:c.name,done:after||(()=>showCard(c.legSug)),opts:[c.legSug]};fxPickMatch(0)}
 
@@ -1879,6 +1755,7 @@ async function fxCustomPhotoDel(name){const c=findCard(name);if(!c||!(await ask(
 /* ---------- rule override: two approvals, once per deck ---------- */
 function fxAddProblems(i,name,dl,side){const d=D.decks[i],F=dfmt(d.format);if(!F)return [];const L=fxDeckCards(i),tot=fxMainN(L),out=[],c=findCard(name),cmdC=d.commander&&findCard(d.commander);
   if(!side&&tot+dl>F.n)out.push(`The deck would have ${tot+dl} cards — ${F.k} decks hold ${F.n}`);
+  if(c&&dl>0)[['ace','ACE SPEC card'],['radiant','Radiant Pokémon']].forEach(([k,lab])=>{if(!c[k])return;const n=sum(L.filter(e=>{const x=findCard(e.name);return x&&x[k]&&fxMainQ(e)>0}),e=>fxMainQ(e));if(n+dl>1)out.push(`Only 1 ${lab} per deck — this would make ${n+dl}`)});
   if(c){const have=sum(L.filter(e=>norm(e.name)===norm(c.name)));fxCardIssues(c,have+dl,F,cmdC).filter(x=>x.kind!=='unknown').forEach(x=>out.push(`${x.title}${x.title.includes(c.name)?'':' ('+c.name+')'}`))}
   return [...new Set(out)]}
 async function fxOverrideAsk(i,name,pr){const d=D.decks[i],F=dfmt(d.format);
@@ -1932,7 +1809,7 @@ function fxUpdView(){const c=UPDST.cur;if(!c)fxUpdCur().then(()=>{if(V.sub==='up
   <div class="row"><button class="pri" onclick="fxUpdCheck(true)" ${UPDST.busy?'disabled':''}>${UPDST.busy?'Checking…':'🔄 Check for updates'}</button>${UPD?`<button class="pri" onclick="fxUpdRun()">⬆ Update to 1.${UPD.n}</button>`:''}</div>
   ${UPD?`<p class="mut" style="font-size:12px">Released ${esc(UPD.date)} · ${UPD.size?(UPD.size/1048576).toFixed(1)+' MB':''}. <button style="padding:3px 9px" onclick="fxUpdBackup()">💾 Back up first</button></p>`:''}
   <details class="g"><summary>How updating works</summary><p class="mut">The app downloads the new version from this project’s GitHub page and opens Android’s install screen — Android always asks you to tap Install; no app can update itself silently. The first time, Android also asks you to allow “Install unknown apps” for PokeDeckMaster. Updates are signed with the same key as your current app, so your collection stays where it is.</p></details>`}
-async function fxWebHash(){const h=[];for(const f of ['index.html','tcgdex.js','features.js','sim.js']){const r=await fetch(f,{cache:'no-store'});if(!r.ok)throw 0;h.push(await r.text())}const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(h.join('\u0000')));return fxB64(d)}
+async function fxWebHash(){const h=[];for(const f of ['index.html','tcgdex.js','features.js']){const r=await fetch(f,{cache:'no-store'});if(!r.ok)throw 0;h.push(await r.text())}const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(h.join('\u0000')));return fxB64(d)}
 async function fxWebCheck(){if(isNative()||WEBUPD||!/^https?:/.test(location.protocol))return;try{const h=await fxWebHash();if(WEBH==null){WEBH=h;return}if(h!==WEBH){WEBUPD=true;render()}}catch(e){}}
 function fxUpdStart(){if(isNative()){const last=+(localStorage.getItem(FX_UPDK)||0);if(Date.now()-last>20*3600e3)setTimeout(()=>fxUpdCheck(false),4000);return}
   fxWebCheck();setInterval(fxWebCheck,30*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fxWebCheck()})}
@@ -1948,29 +1825,29 @@ async function aiReset(){if(!(await ask('Start over?\n\nThis clears the deck typ
 
 /* ---------- Add card tab: create a custom card by hand ---------- */
 const fxCustomAddBtn=()=>`<div class="sec" style="margin-top:14px"><h4>Custom card</h4><p class="mut" style="font-size:12px;margin:4px 0 8px">For proxies, homebrew or playtest cards that aren’t on TCGdex. They go in your ★ Custom cards group.</p><div class="row"><button class="pri" onclick="fxCustomNew()">★ Add a custom card</button></div></div>`;
-function fxCustomNew(){const types=['Creature','Legendary Creature','Instant','Sorcery','Artifact','Enchantment','Planeswalker','Legendary Planeswalker','Land','Basic Land','Battle','Kindred'];
-  openM(`<h3>★ Add a custom card</h3><p class="mut">Only the name is required. You can add a photo of the card on the next screen.</p><div class="f">
-  <label>Card name *</label><input id="cn_n" maxlength="80" autocomplete="off">
-  <label>Card type</label><select id="cn_t">${types.map(x=>`<option>${x}</option>`).join('')}</select>
-  <label>Subtype (optional)</label><input id="cn_s" placeholder="e.g. Elf Druid">
-  <label>Mana cost (optional)</label><input id="cn_c" placeholder="e.g. {2}{G}{G}" oninput="fxCustomCost()"><p class="mut" id="cn_cp" style="margin:4px 0 0"></p>
-  <label>Colors</label><div class="chips">${CLR.map(k=>`<button type="button" class="pipb" data-cn="${k}" onclick="this.classList.toggle('on')">${symImg(k)}</button>`).join('')}</div><p class="mut" style="font-size:12px;margin:2px 0 0">Leave all off for colorless. Colors in the mana cost are added automatically.</p>
-  <div class="row" style="margin:0"><div style="flex:1"><label>Power</label><input id="cn_p" inputmode="numeric"></div><div style="flex:1"><label>Toughness</label><input id="cn_h" inputmode="numeric"></div></div>
-  <label>Rules text (optional)</label><textarea id="cn_x" rows="3" placeholder="Use {T}, {G} etc. for symbols"></textarea>
-  <div class="row" style="margin:0"><div style="flex:1"><label>Quantity</label><input id="cn_q" type="number" min="1" value="1"></div><div style="flex:1"><label>Finish</label><select id="cn_f"><option>Normal</option><option>Foil</option></select></div></div>
+const FXPTYPES=['Pokémon','Item','Supporter','Stadium','Pokémon Tool','Basic Energy','Special Energy'];
+/* the shared part of the custom-card form: type, stage, Pokémon type(s), HP, evolves from, rules text (all optional except the name) */
+function fxCustomFields(c){c=c||{};const v=x=>esc(nzs(x)),ci=fxCI(c),types=[...FXPTYPES];if(c.type&&!types.includes(c.type))types.unshift(c.type);
+  return `<label>Card type</label><select id="cn_t">${types.map(x=>`<option ${x===(c.type||'Pokémon')?'selected':''}>${esc(x)}</option>`).join('')}</select>
+  <label>Stage or subtype (optional)</label><input id="cn_s" list="cn_sl" value="${v(c.subtype)}" placeholder="e.g. Basic, Stage 1, Stage 2 ex"><datalist id="cn_sl">${['Basic','Stage 1','Stage 2','Basic ex','Stage 1 ex','Stage 2 ex','Basic V','VMAX','VSTAR'].map(x=>`<option value="${x}">`).join('')}</datalist>
+  <label>Pokémon type</label><div class="chips">${CLR.map(k=>`<button type="button" class="pipb ${ci.includes(k)?'on':''}" title="${CLRN[k]}" data-cn="${k}" onclick="this.classList.toggle('on')">${symImg(k)}</button>`).join('')}</div><p class="mut" style="font-size:12px;margin:2px 0 0">For Trainers leave all off. For Energy, pick the type it gives.</p>
+  <div class="row" style="margin:0"><div style="flex:1"><label>HP</label><input id="cn_p" inputmode="numeric" value="${c.hp!=null?esc(c.hp):''}"></div><div style="flex:2"><label>Evolves from</label><input id="cn_e" value="${v(c.evo)}" placeholder="e.g. Charmeleon"></div></div>
+  <label>Rules text (optional)</label><textarea id="cn_x" rows="3" placeholder="Abilities and attacks. Use {R}, {W}, {C} etc. for Energy symbols">${esc(c.text||'')}</textarea>`}
+/* reads the form: the card fields it sets */
+function fxCustomRead(){const ty=$('#cn_t').value,picked=[...document.querySelectorAll('[data-cn].on')].map(b=>b.dataset.cn),ci=CLR.filter(k=>picked.includes(k)),sub=($('#cn_s').value||'').trim(),hp=parseInt($('#cn_p').value);
+  return {type:ty,subtype:sub||'None',colors:ci.length?ci.map(x=>CLRN[x]).join('/'):ty==='Pokémon'?'Colorless':'None',hp:isNaN(hp)?null:hp,stage:ty==='Pokémon'?(sub.match(/^(Basic|Stage 1|Stage 2|VMAX|VSTAR|BREAK)/i)||[''])[0]:'',evo:($('#cn_e').value||'').trim(),text:($('#cn_x').value||'').trim(),ci}}
+function fxCustomNew(){
+  openM(`<h3>★ Add a custom card</h3><p class="mut">Only the name is required. You can fill in the rest later (✎ on the card page), and add a photo of the card on the next screen.</p><div class="f">
+  <label>Card name *</label><input id="cn_n" maxlength="80" autocomplete="off">${fxCustomFields()}
+  <div class="row" style="margin:0"><div style="flex:1"><label>Quantity</label><input id="cn_q" type="number" min="1" value="1"></div><div style="flex:1"><label>Finish</label><select id="cn_f"><option>Normal</option><option>Holo</option><option>Reverse Holo</option></select></div></div>
   <label>Pulled from</label><div class="sec" style="margin:4px 0 0;padding:8px 12px">★ Custom Cards <span class="mut" style="font-size:12px">— every custom card is kept under this source</span></div>
   </div><br><div class="row"><button onclick="closeM()">Cancel</button><button class="pri" onclick="fxCustomSave()">Add to my collection</button></div>`);setTimeout(()=>{const i=$('#cn_n');if(i)i.focus()},50)}
-function fxCustomCost(){const v=$('#cn_c').value,p=$('#cn_cp');if(p)p.innerHTML=v?costHtml(v):''}
 async function fxCustomSave(){const nm=($('#cn_n').value||'').trim();if(!nm)return toast('Give the card a name');
   const ex=findCard(nm);if(ex&&!ex.custom)return toast(`“${ex.name}” is already a real card in your collection — use another name`);
-  const q=Math.max(1,parseInt($('#cn_q').value)||1),fin=$('#cn_f').value,ty=$('#cn_t').value,cost=($('#cn_c').value||'').trim(),txt=($('#cn_x').value||'').trim(),src=CUSTOM_SRC,
-    picked=[...document.querySelectorAll('[data-cn].on')].map(b=>b.dataset.cn),fromCost=fxCI({cost,text:''}),ci=CLR.filter(k=>picked.includes(k)||fromCost.includes(k)),
-    mv=(cost.match(/\{[^}]+\}/g)||[]).reduce((a,m)=>{const k=m.slice(1,-1);return a+(/^\d+$/.test(k)?+k:/^[XYZ]$/.test(k)?0:1)},0);
+  const q=Math.max(1,parseInt($('#cn_q').value)||1),fin=$('#cn_f').value,src=CUSTOM_SRC,F=fxCustomRead();
   if(ex){if(!(await ask(`You already have the custom card “${ex.name}”.\n\nAdd ${q} more ${q===1?'copy':'copies'} to it?`)))return;ex.finish=mergeFinish(ex.finish||'Normal',ex.qty,fin,q);ex.qty+=q;if(!cardSources(ex).includes(src))ex.source=(cardSources(ex).length?ex.source+', ':'')+src;
     D.acq.push({date:today(),name:ex.name,set:'',cn:'',finish:fin,qty:q,source:src,price:'',notes:'Custom card',shared:true});save();closeM();render();showCard(ex.name);return toast('Copies added')}
-  const L={W:'White',U:'Blue',B:'Black',R:'Red',G:'Green'};
-  D.cards.push({name:nm,source:src,colors:ci.length?ci.map(x=>L[x]).join('/'):(/Land/.test(ty)?'Land':'Colorless'),cost:cost||'None',cmc:String(mv),type:ty,subtype:($('#cn_s').value||'').trim()||'None',
-    power:($('#cn_p').value||'').trim()||'None',toughness:($('#cn_h').value||'').trim()||'None',text:txt,keywords:'None',legal:'Custom card',qty:q,finish:fin,status:'Added in app',custom:true,ci});
+  D.cards.push(Object.assign({name:nm,source:src,cost:'None',cmc:'0',power:'None',toughness:'None',keywords:'None',legal:'Custom card',qty:q,finish:fin,status:'Added in app',custom:true},F));
   IDX=null;D.acq.push({date:today(),name:nm,set:'',cn:'',finish:fin,qty:q,source:src,price:'',notes:'Custom card',shared:false});logEdit(nm,'Custom card','','created');save();closeM();render();showCard(nm);
   toast(`${nm} added to your Custom cards — tap “Take a photo of this card” to add its picture`)}
 
@@ -2060,11 +1937,11 @@ function fxCustomUpload(name,f){if(!f)return;if(!/^image\//.test(f.type||'image/
 
 /* ---------- un-marking a custom card: ask first, then ask where it came from ---------- */
 async function fxUnmarkCustom(name){const c=findCard(name);if(!c)return;
-  if(!(await ask(`Is “${c.name}” really a real Magic card?\n\nUnmarking it takes it out of your Custom cards group and the “Custom Cards” source. The app will then try to match it with Scryfall, and your custom picture will no longer be shown.\n\nOK = yes, it’s a real card\nCancel = keep it custom`)))return;
+  if(!(await ask(`Is “${c.name}” really a real Pokémon card?\n\nUnmarking it takes it out of your Custom cards group and the “Custom Cards” source. The app will then try to match it with Scryfall, and your custom picture will no longer be shown.\n\nOK = yes, it’s a real card\nCancel = keep it custom`)))return;
   const srcs=allSources().filter(x=>!IDX_SRC.includes(x.toLowerCase())&&!isCustomSrc(x)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})),q=esc(c.name).replace(/'/g,"\\'");
   openM(`<h3>Where did ${esc(c.name)} come from?</h3><p class="mut">Real cards need a “Pulled from” other than “Custom Cards”.</p><div class="f">
   <label>Pulled from</label><select id="um_s" onchange="fxUmPick()"><option value="">Choose…</option><optgroup label="Existing sources">${srcs.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}</optgroup><option value="__new">＋ A new source</option></select>
-  <div id="um_nw" hidden><label>New source name</label><input id="um_n" list="um_nl" placeholder="e.g. Foundations Play Booster" oninput="fxUmNote()"><datalist id="um_nl">${srcs.map(x=>`<option value="${esc(x)}">`).join('')}</datalist><p class="mut" id="um_note" style="margin:4px 0 0"></p></div></div>
+  <div id="um_nw" hidden><label>New source name</label><input id="um_n" list="um_nl" placeholder="e.g. Surging Sparks Elite Trainer Box" oninput="fxUmNote()"><datalist id="um_nl">${srcs.map(x=>`<option value="${esc(x)}">`).join('')}</datalist><p class="mut" id="um_note" style="margin:4px 0 0"></p></div></div>
   <br><div class="row"><button onclick="showCard('${q}')">Cancel</button><button class="pri" onclick="fxUmSave('${q}')">Unmark custom</button></div>`,()=>showCard(c.name))}
 function fxUmPick(){const n=$('#um_s').value==='__new';$('#um_nw').hidden=!n;if(n)setTimeout(()=>$('#um_n').focus(),30)}
 function fxUmNote(){const v=($('#um_n').value||'').trim(),r=v?autoNumber(canonSrc(v)):'';$('#um_note').textContent=isCustomSrc(v)?'“Custom Cards” is only for custom cards.':r&&r!==v?`Will be saved as: ${r}`:''}
@@ -2074,27 +1951,18 @@ function fxUmSave(name){const c=findCard(name);if(!c)return;const sel=$('#um_s')
   fxSetCustom(c.name,false,true);const ss=cardSources(c).filter(x=>!isCustomSrc(x));if(!ss.includes(src))ss.push(src);c.source=ss.join(', ');
   D.acq.forEach(a=>{if(norm(a.name)===norm(c.name)&&isCustomSrc(a.source))a.source=src});logEdit(c.name,'Pulled from','Custom Cards',src);save();render();showCard(c.name);toast(`${c.name} is now a regular card from “${src}”`)}
 
-/* ---------- edit a custom card's details (name, type, cost, colors, P/T, rules text) ---------- */
-function fxCustomEdit(name){const c=findCard(name);if(!c||!c.custom)return;const types=['Creature','Legendary Creature','Instant','Sorcery','Artifact','Enchantment','Planeswalker','Legendary Planeswalker','Land','Basic Land','Battle','Kindred'],
-  v=x=>esc(nzs(x)),ci=fxCI(c),q=esc(c.name).replace(/'/g,"\\'");if(!types.includes(c.type))types.unshift(c.type);
+/* ---------- edit a custom card's details (name, type, stage, Pokémon type, HP, evolves from, rules text) ---------- */
+function fxCustomEdit(name){const c=findCard(name);if(!c||!c.custom)return;const q=esc(c.name).replace(/'/g,"\\'");
   openM(`<h3>✎ Edit ${esc(c.name)}</h3><p class="mut">Changes apply to this card everywhere — your collection, decks and logs. Copies and finishes are changed with + / − on the card page.</p><div class="f">
-  <label>Card name *</label><input id="cn_n" maxlength="80" value="${v(c.name)}" autocomplete="off">
-  <label>Card type</label><select id="cn_t">${types.map(x=>`<option ${x===c.type?'selected':''}>${esc(x)}</option>`).join('')}</select>
-  <label>Subtype</label><input id="cn_s" value="${v(c.subtype)}">
-  <label>Mana cost</label><input id="cn_c" value="${v(c.cost)}" placeholder="e.g. {2}{G}{G}" oninput="fxCustomCost()"><p class="mut" id="cn_cp" style="margin:4px 0 0">${costHtml(c.cost)}</p>
-  <label>Colors</label><div class="chips">${CLR.map(k=>`<button type="button" class="pipb ${ci.includes(k)?'on':''}" data-cn="${k}" onclick="this.classList.toggle('on')">${symImg(k)}</button>`).join('')}</div>
-  <div class="row" style="margin:0"><div style="flex:1"><label>Power</label><input id="cn_p" value="${v(c.power)}"></div><div style="flex:1"><label>Toughness</label><input id="cn_h" value="${v(c.toughness)}"></div></div>
-  <label>Rules text</label><textarea id="cn_x" rows="4">${esc(c.text||'')}</textarea></div>
+  <label>Card name *</label><input id="cn_n" maxlength="80" value="${esc(c.name)}" autocomplete="off">${fxCustomFields(c)}</div>
   <br><div class="row"><button onclick="showCard('${q}')">Cancel</button><button class="pri" onclick="fxCustomEditSave('${q}')">Save changes</button></div>`,()=>showCard(c.name))}
 async function fxCustomEditSave(name){const c=findCard(name);if(!c)return;const nm=($('#cn_n').value||'').trim();if(!nm)return toast('Give the card a name');
   const other=findCard(nm);if(other&&other!==c)return toast(`You already have a card called “${other.name}” — choose another name`);
-  const cost=($('#cn_c').value||'').trim(),txt=($('#cn_x').value||'').trim(),ty=$('#cn_t').value,picked=[...document.querySelectorAll('[data-cn].on')].map(b=>b.dataset.cn),fromCost=fxCI({cost,text:''}),ci=CLR.filter(k=>picked.includes(k)||fromCost.includes(k)),
-    mv=(cost.match(/\{[^}]+\}/g)||[]).reduce((a,m)=>{const k=m.slice(1,-1);return a+(/^\d+$/.test(k)?+k:/^[XYZ]$/.test(k)?0:1)},0),L={W:'White',U:'Blue',B:'Black',R:'Red',G:'Green'},
-    now={type:ty,subtype:($('#cn_s').value||'').trim()||'None',cost:cost||'None',cmc:String(mv),colors:ci.length?ci.map(x=>L[x]).join('/'):(/Land/.test(ty)?'Land':'Colorless'),power:($('#cn_p').value||'').trim()||'None',toughness:($('#cn_h').value||'').trim()||'None',text:txt};
-  const lbl={type:'Type',subtype:'Subtype',cost:'Mana cost',cmc:'Mana value',colors:'Colors',power:'Power',toughness:'Toughness',text:'Rules text'},ch=Object.keys(now).filter(k=>String(c[k]??'')!==String(now[k]));
-  if(nm===c.name&&!ch.length&&String(c.ci||'')===String(ci))return showCard(c.name);
-  if(!(await ask(`Save these changes to ${c.name}?\n\n${[...(nm!==c.name?[`Name: ${c.name} → ${nm}`]:[]),...ch.map(k=>`${lbl[k]}: ${String(c[k]??'').slice(0,30)} → ${String(now[k]).slice(0,30)}`)].join('\n')||'Colors'}`)))return;
-  ch.forEach(k=>logEdit(c.name,lbl[k],c[k],now[k]));Object.assign(c,now);c.ci=ci;if(nm!==c.name){logEdit(c.name,'Name',c.name,nm);renameCard(c.name,nm)}
+  const F=fxCustomRead(),ci=F.ci;delete F.ci;
+  const lbl={type:'Type',subtype:'Stage / subtype',colors:'Pokémon type',hp:'HP',stage:'Stage',evo:'Evolves from',text:'Rules text'},ch=Object.keys(F).filter(k=>String(c[k]??'')!==String(F[k]??''));
+  if(nm===c.name&&!ch.length)return showCard(c.name);
+  if(!(await ask(`Save these changes to ${c.name}?\n\n${[...(nm!==c.name?[`Name: ${c.name} → ${nm}`]:[]),...ch.map(k=>`${lbl[k]}: ${String(c[k]??'').slice(0,30)} → ${String(F[k]??'').slice(0,30)}`)].join('\n')}`)))return;
+  ch.forEach(k=>logEdit(c.name,lbl[k],c[k],F[k]));Object.assign(c,F);c.ci=ci;if(nm!==c.name){logEdit(c.name,'Name',c.name,nm);renameCard(c.name,nm)}
   IDX=null;save();render();showCard(nm);toast('Card details saved')}
 
 /* ---------- several cards at once: choose the printing of each card, in the order typed ---------- */
@@ -2148,7 +2016,7 @@ async function fxQASkipArt(){const it=IMP.items,i=IMP.pi||0,rest=it.slice(i),ok=
   rest.forEach(x=>{if(x.card)x.nover=true;else x.skip=true});IMP.stage='preview';render();scrollTo(0,0)}
 /* Single add: estimated value of the chosen printing (Scryfall market price for the finish × quantity) */
 /* 🛒 Buy on TCGplayer while adding a card (owner request): opens TCGplayer's search for the card's name in the browser — nothing is added or changed */
-const fxTcgName=n=>'https://www.tcgplayer.com/search/magic/product?productLineName=magic&view=grid&q='+encodeURIComponent(String(n).replace(/\s*\/\/\s*/g,' '));
+const fxTcgName=n=>'https://www.tcgplayer.com/search/pokemon/product?productLineName=pokemon&view=grid&q='+encodeURIComponent(String(n).replace(/\s*\/\/\s*/g,' '));
 const fxBuyBtn=(n,small)=>`<a class="btn" href="${fxTcgName(n)}" target="_blank" rel="noopener" style="${small?'padding:4px 10px;font-size:12px;flex:0 0 auto':'flex:0 0 auto'}">🛒 Buy${small?'':' on TCGplayer'} ↗</a>`;
 function fxAddVal(){const c=A.card;if(!c)return '';return fxAddVal0()+`<div class="row" style="margin:6px 0;align-items:center">${fxBuyBtn(c.name)}<span class="mut" style="font-size:12px">Opens TCGplayer’s search for this card. Nothing is added until you finish here.</span></div>`}
 function fxAddVal0(){const c=A.card;if(!c)return '';if(!A.printOK)return `<div class="aval mut">${A.skipArt?'Estimated value: shown once the artwork is chosen (skipped).':'Estimated value: pick your artwork above to see it.'}</div>`;
@@ -2158,7 +2026,7 @@ async function fxSkipArt1(){if(!(await ask('Skip the artwork check?\n\nThe card 
 function fxQAQty(i,v){const x=IMP.items[i];if(!x)return;if(x.max==null)x.max=x.qty;x.qty=Math.max(1,parseInt(v,10)||1);if(x.qty>x.max)x.max=x.qty;render()}
 function fxQASplit(i){const x=IMP.items[i];if(!x||!x.card||x.skip||x.max==null)return;const rest=x.max-x.qty,nx=IMP.items[i+1],linked=nx&&nx.restOf===x;
   if(rest<=0){if(linked)IMP.items.splice(i+1,1);return}
-  if(/Basic Land/.test(x.card.type_line||''))return;
+  if(/^Energy — Basic/.test(x.card.type_line||''))return;
   if(linked){nx.qty=nx.max=rest;return}
   IMP.items.splice(i+1,0,{name:x.name,raw:x.raw,qty:rest,max:rest,fin:x.fin,card:x.card,prints:x.prints,restOf:x,typed:x.typed,fuzzy:false})}
 function fxQANext(){if(IMP.kind==='verify')return fxVerNext(true);const x=IMP.items[IMP.pi];if(!x.card&&!x.skip)return;fxQASplit(IMP.pi);if(IMP.pi+1<IMP.items.length){IMP.pi++;render();scrollTo(0,0)}else{IMP.stage='preview';IMP.items.forEach(y=>{if(y.skip){y.card0=y.card0||y.card;y.card=null}});render();scrollTo(0,0)}}
@@ -2178,202 +2046,124 @@ function fxQAScan(){const i=IMP.pi;fxCam(async blob=>{const x=IMP.items[i];x.raw
     if(r.cards&&r.cards.length){x.card=r.cards[0].card;x.name=x.card.name;x.prints=null;toast(`Found ${x.card.name}`)}else toast('Couldn’t read that card — try again, or type the name')}
   catch(e){x.reading=null;toast('Couldn’t read that photo')}render()})}
 function fxQAWrong(){const x=IMP.items[IMP.pi];x.q=x.typed;x.sugs=null;x.card=null;x.prints=null;x.fuzzy=false;x.name=x.typed;render();setTimeout(()=>{const i=$('#qas');if(i){i.focus();fxQASearch(i.value)}},50)}
-/* ---------- Keyword abilities explained (card page, under Rules). Plain-language summaries written for this app. ---------- */
+/* ---------- Pokémon terms explained (card page, under Rules). Plain-language summaries written for this app. ---------- */
 const FXKW=[
-['Deathtouch','Any amount of damage this deals to a creature is enough to destroy it.'],
-['Defender','This creature can’t attack (it can still block).'],
-['Double strike','Deals combat damage twice: once in a first-strike step and again in the normal damage step.'],
-['First strike','Deals combat damage before creatures without first strike, so it can kill a blocker or attacker before that creature strikes back.'],
-['Flash','You may cast this any time you could cast an instant — even on an opponent’s turn or during combat.'],
-['Flying','Can only be blocked by creatures with flying or reach.'],
-['Haste','Can attack and use {T} abilities the turn it comes under your control (no “summoning sickness”).'],
-['Hexproof','Can’t be the target of spells or abilities your opponents control.'],
-['Indestructible','Isn’t destroyed by “destroy” effects or lethal damage. It can still be exiled, sacrificed or shrunk to 0 toughness.'],
-['Lifelink','Damage this deals also makes you gain that much life.'],
-['Menace','Can’t be blocked except by two or more creatures.'],
-['Reach','Can block creatures with flying.'],
-['Trample','If it’s blocked, damage beyond what’s needed to destroy the blockers goes through to the player or planeswalker it attacked.'],
-['Vigilance','Attacking doesn’t cause this creature to tap, so it can still block on the next turn.'],
-['Ward','Whenever it becomes the target of a spell or ability an opponent controls, that spell or ability is countered unless they pay the ward cost.'],
-['Protection','Can’t be blocked, targeted, dealt damage or enchanted/equipped by anything with the stated quality (e.g. “protection from red”).'],
-['Shroud','Can’t be the target of any spells or abilities — not even yours.'],
-['Intimidate','Can only be blocked by artifact creatures and creatures that share a color with it.'],
-['Fear','Can only be blocked by artifact creatures and black creatures.'],
-['Shadow','Can only block or be blocked by creatures with shadow.'],
-['Horsemanship','Can only be blocked by creatures with horsemanship.'],
-['Skulk','Can’t be blocked by creatures with greater power.'],
-['Landwalk','Can’t be blocked as long as the defending player controls a land of the named type (e.g. Forestwalk, Islandwalk).'],
-['Banding','Creatures with banding can attack as a group, and their controller assigns combat damage dealt to them.'],
-['Flanking','Whenever a creature without flanking blocks this, the blocker gets -1/-1 until end of turn.'],
-['Bushido','When this blocks or becomes blocked, it gets +N/+N until end of turn.'],
-['Rampage','Whenever this becomes blocked, it gets +N/+N for each creature blocking it beyond the first.'],
-['Exalted','Whenever a creature you control attacks alone, it gets +1/+1 until end of turn for each instance of exalted you have.'],
-['Prowess','Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.'],
-['Afflict','Whenever this becomes blocked, the defending player loses N life.'],
-['Annihilator','Whenever this attacks, the defending player sacrifices N permanents.'],
-['Battle cry','Whenever this attacks, each other attacking creature gets +1/+0 until end of turn.'],
-['Myriad','Whenever this attacks, for each other opponent, create a token copy of it attacking that player; exile the tokens at end of combat.'],
-['Melee','Whenever this attacks, it gets +1/+1 until end of turn for each opponent you attacked this combat.'],
-['Mentor','Whenever this attacks, put a +1/+1 counter on target attacking creature with lesser power.'],
-['Training','Whenever this attacks with another creature with greater power, put a +1/+1 counter on it.'],
-['Toxic','Combat damage this deals to a player also gives them N poison counters (10 poison counters and they lose).'],
-['Infect','Deals damage to creatures as -1/-1 counters and to players as poison counters (10 poison and they lose).'],
-['Wither','Deals damage to creatures in the form of -1/-1 counters.'],
-['Poisonous','Whenever this deals combat damage to a player, they get N poison counters.'],
-['Undying','When it dies, if it had no +1/+1 counters, return it to the battlefield with a +1/+1 counter.'],
-['Persist','When it dies, if it had no -1/-1 counters, return it to the battlefield with a -1/-1 counter.'],
-['Evolve','Whenever a creature with greater power or toughness enters under your control, put a +1/+1 counter on this.'],
-['Modular','Enters with N +1/+1 counters; when it dies, you may move its counters onto target artifact creature.'],
-['Graft','Enters with N +1/+1 counters; whenever another creature enters, you may move one of its counters onto that creature.'],
-['Bloodthirst','If an opponent was dealt damage this turn, it enters with N +1/+1 counters.'],
-['Riot','Enters with your choice of a +1/+1 counter or haste.'],
-['Unleash','You may have it enter with a +1/+1 counter; it can’t block as long as it has one.'],
-['Fabricate','When it enters, put N +1/+1 counters on it or create N 1/1 colorless Servo artifact creature tokens.'],
-['Outlast','Pay the cost and tap it: put a +1/+1 counter on it. Only as a sorcery.'],
-['Adapt','If it has no +1/+1 counters, put N +1/+1 counters on it.'],
-['Monstrosity','If it isn’t monstrous yet, put N +1/+1 counters on it and it becomes monstrous (often triggering a bonus).'],
-['Level up','Pay the cost (sorcery speed) to put a level counter on it; it gains the abilities of the level it has reached.'],
-['Equip','Pay the cost to attach this Equipment to target creature you control. Only as a sorcery.'],
-['Reconfigure','Pay the cost to attach it to a creature (it stops being a creature) or unattach it (it becomes a creature again). Sorcery speed.'],
-['Bestow','You can cast it as an Aura that gives its stats and abilities to a creature; if that creature leaves, it becomes a creature itself.'],
-['Enchant','This Aura can only be attached to the kind of object named (e.g. “Enchant creature”).'],
-['Crew','Tap any untapped creatures you control with total power N or more: this Vehicle becomes an artifact creature until end of turn.'],
-['Saddle','Tap creatures you control with total power N or more: this Mount becomes saddled until end of turn. Sorcery speed.'],
-['Fortify','Pay the cost to attach this Fortification to target land you control. Sorcery speed.'],
-['Kicker','You may pay an extra cost as you cast it for an additional effect.'],
-['Multikicker','You may pay the kicker cost any number of times for a bigger effect.'],
-['Flashback','You may cast it from your graveyard by paying its flashback cost; then it’s exiled.'],
-['Jump-start','You may cast it from your graveyard by paying its mana cost and discarding a card; then it’s exiled.'],
-['Escape','You may cast it from your graveyard by paying its escape cost, which includes exiling other cards from your graveyard.'],
-['Disturb','You may cast it transformed (back face up) from your graveyard by paying its disturb cost.'],
-['Unearth','Pay the cost: return it from your graveyard to the battlefield with haste; exile it at the next end step or if it would leave. Sorcery speed.'],
-['Embalm','Exile it from your graveyard and pay the cost: create a token copy of it that’s a white Zombie. Sorcery speed.'],
-['Eternalize','Exile it from your graveyard and pay the cost: create a 4/4 black Zombie token copy of it. Sorcery speed.'],
-['Encore','Exile it from your graveyard and pay the cost: for each opponent, create a token copy that attacks that opponent this turn; sacrifice them at end step.'],
-['Retrace','You may cast it from your graveyard by discarding a land card in addition to paying its other costs.'],
-['Aftermath','The second half of this split card can only be cast from your graveyard.'],
-['Buyback','You may pay an extra cost as you cast it; if you do, it returns to your hand as it resolves.'],
-['Cycling','Pay the cost and discard this card: draw a card.'],
-['Landcycling','Pay the cost and discard this card: search your library for a land of the stated type, reveal it and put it in your hand.'],
-['Channel','Discard this card and pay the cost to get the stated effect.'],
-['Madness','If you discard it, you may cast it right away for its madness cost instead of putting it in your graveyard.'],
-['Morph','You may cast it face down as a 2/2 for {3}; turn it face up any time by paying its morph cost.'],
-['Megamorph','Like morph, but it gets a +1/+1 counter when turned face up.'],
-['Disguise','You may cast it face down as a 2/2 with ward {2} for {3}; turn it face up any time for its disguise cost.'],
-['Manifest','Put the top card of your library onto the battlefield face down as a 2/2; if it’s a creature card you can turn it face up for its mana cost.'],
-['Cloak','Put the card onto the battlefield face down as a 2/2 with ward {2}; if it’s a creature card you can turn it face up for its mana cost.'],
-['Suspend','Instead of casting it, exile it with N time counters by paying the suspend cost; remove a counter each upkeep and cast it free when the last is removed.'],
-['Foretell','During your turn, pay {2} to exile it face down; on a later turn you may cast it for its foretell cost.'],
-['Plot','Pay the plot cost to exile it face up; on a later turn you may cast it without paying its mana cost, as a sorcery.'],
-['Evoke','You may cast it for its evoke cost instead; if you do, it’s sacrificed when it enters (you still get its enter effects).'],
-['Dash','You may cast it for its dash cost; it gains haste and returns to your hand at the next end step.'],
-['Blitz','You may cast it for its blitz cost; it gains haste and “when this dies, draw a card,” and is sacrificed at the next end step.'],
-['Prowl','You may cast it for its prowl cost if a creature of a shared type dealt combat damage to a player this turn.'],
-['Spectacle','You may cast it for its spectacle cost if an opponent lost life this turn.'],
-['Surge','You may cast it for its surge cost if you or a teammate cast another spell this turn.'],
-['Emerge','You may cast it by sacrificing a creature and paying its emerge cost reduced by that creature’s mana value.'],
-['Convoke','Your creatures can help pay for this spell: each creature you tap pays for {1} or one mana of its color.'],
-['Delve','Each card you exile from your graveyard while casting it pays for {1}.'],
-['Improvise','Each artifact you tap while casting it pays for {1}.'],
-['Affinity','This spell costs {1} less for each of the stated thing you control (e.g. affinity for artifacts).'],
-['Undaunted','This spell costs {1} less for each opponent you have.'],
-['Offering','You may cast it any time you could cast an instant by sacrificing a creature of the stated type and paying the difference in cost.'],
-['Splice','As you cast a spell of the stated type, you may reveal this and pay its splice cost to add its effect to that spell.'],
-['Entwine','For a modal spell, you may pay the entwine cost to choose all the modes.'],
-['Escalate','For a modal spell, pay the escalate cost for each mode beyond the first you choose.'],
-['Replicate','When you cast it, copy it once for each time you paid its replicate cost.'],
-['Storm','When you cast it, copy it for each other spell cast before it this turn.'],
-['Cascade','When you cast it, exile cards from the top of your library until you hit a nonland card with lower mana value; you may cast that card free.'],
-['Discover','Exile cards from the top of your library until you hit a nonland card with mana value N or less; cast it free or put it into your hand.'],
-['Casualty','As you cast it, you may sacrifice a creature with power N or more; if you do, copy the spell.'],
-['Squad','As you cast it, you may pay the squad cost any number of times; create that many token copies when it enters.'],
-['Cipher','After it resolves, you may encode it on a creature you control; whenever that creature deals combat damage to a player, you may cast a copy.'],
-['Overload','You may cast it for its overload cost, changing every “target” in its text to “each”.'],
-['Rebound','If you cast it from your hand, exile it as it resolves; at your next upkeep you may cast it from exile for free.'],
-['Ninjutsu','Return an unblocked attacker you control to hand and pay the cost: put this onto the battlefield tapped and attacking.'],
-['Mutate','You may cast it for its mutate cost onto a non-Human creature you own; they merge into one creature with all the abilities.'],
-['Champion','When it enters, exile another creature of the stated type you control or sacrifice this; that card returns when this leaves.'],
-['Soulbond','You may pair it with another unpaired creature when either enters; both get the bonus while paired.'],
-['Partner','You can have two commanders if both have partner.'],
-['Companion','If your deck meets the stated condition, you may start the game with this outside your deck and put it into your hand once for {3}.'],
-['Devour','As it enters, you may sacrifice any number of creatures; it enters with N +1/+1 counters for each.'],
-['Exploit','When it enters, you may sacrifice a creature to get a bonus.'],
-['Extort','Whenever you cast a spell, you may pay {W/B}; if you do, each opponent loses 1 life and you gain that much.'],
-['Afterlife','When it dies, create N 1/1 white and black Spirit tokens with flying.'],
-['Decayed','Can’t block; when it attacks, sacrifice it at end of combat.'],
-['Phasing','It phases in or out each of your untap steps; while phased out it’s treated as though it doesn’t exist.'],
-['Vanishing','Enters with N time counters; remove one each upkeep and sacrifice it when the last is removed.'],
-['Fading','Enters with N fade counters; remove one each upkeep, and sacrifice it when you can’t.'],
-['Echo','At your next upkeep after it enters, pay its echo cost or sacrifice it.'],
-['Cumulative upkeep','At each of your upkeeps, add an age counter, then pay the cost for each age counter or sacrifice it.'],
-['Hideaway','When it enters, look at the top N cards, exile one face down and put the rest on the bottom; you can play the exiled card when the condition is met.'],
-['Daybound','If it’s day: when a player casts no spells on their own turn, it becomes night and this transforms to its nightbound face.'],
-['Nightbound','If it’s night: when a player casts two or more spells in a turn, it becomes day and this transforms back.'],
-['Exhaust','An activated ability you can only activate once.'],
-['Gift','You may promise an opponent a gift as you cast it; if you do, they get the gift and you get an extra effect.'],
-['Offspring','You may pay an extra cost as you cast it; when it enters, create a 1/1 token copy of it.'],
-['Impending','You may cast it for its impending cost; it enters with N time counters and isn’t a creature until the last is removed.'],
-['Living weapon','When this Equipment enters, create a 0/0 black Phyrexian Germ token and attach this to it.'],
-['For Mirrodin!','When this Equipment enters, create a 2/2 red Rebel creature token and attach this to it.'],
-['Backup','When it enters, put N +1/+1 counters on target creature; if that’s another creature, it also gains this creature’s other abilities until end of turn.'],
-['Craft','Exile this and the stated materials from your battlefield/graveyard: return it transformed. Sorcery speed.'],
-['Ravenous','Enters with X +1/+1 counters; if X is 5 or more, draw a card when it enters.'],
-['Read ahead','As this Saga enters, choose which chapter to start on; earlier chapters don’t trigger.'],
-['Visit','An ability that triggers whenever you roll to visit your Attractions and land on this one.'],
-['Hidden agenda','Start the game with this conspiracy face down, naming a card; reveal it later for a bonus involving that card.'],
-/* keyword actions */
-['Scry','Look at the top N cards of your library, then put any number on the bottom and the rest back on top in any order.'],
-['Surveil','Look at the top N cards of your library, then put any number into your graveyard and the rest back on top in any order.'],
-['Mill','Put the top N cards of your library into your graveyard.'],
-['Fight','Each of the two creatures deals damage equal to its power to the other.'],
-['Explore','Reveal the top card of your library: if it’s a land, put it in your hand; otherwise put a +1/+1 counter on this and you may put that card into your graveyard.'],
-['Investigate','Create a Clue token (an artifact with “{2}, sacrifice this: draw a card”).'],
-['Proliferate','Choose any number of permanents and/or players, then give each another counter of each kind already there.'],
-['Populate','Create a token that’s a copy of a creature token you control.'],
-['Amass','Put N +1/+1 counters on an Army you control; if you don’t have one, first create a 0/0 Army creature token.'],
-['Connive','Draw a card, then discard a card; if you discarded a nonland card, put a +1/+1 counter on this creature.'],
-['Learn','You may reveal a Lesson card you own from outside the game and put it in your hand, or discard a card to draw a card.'],
-['Venture into the dungeon','Move your marker to the next room of a dungeon (starting one if needed) and get that room’s effect.'],
-['Initiative','Take the initiative: venture into the Undercity. Whoever deals combat damage to you steals it.'],
-['Monarch','Become the monarch: draw an extra card at your end step. A player who deals combat damage to you steals it.'],
-['Goad','The goaded creature attacks each combat if able, and attacks a player other than you if able, until your next turn.'],
-['Incubate','Create an Incubator artifact token with N +1/+1 counters; pay {2} to transform it into an artifact creature.'],
-['Manifest dread','Look at the top two cards; manifest one face down as a 2/2 and put the other into your graveyard.'],
-['Collect evidence','Exile cards with total mana value N or more from your graveyard.'],
-['Suspect','A suspected creature has menace and can’t block.'],
-['Forage','Exile three cards from your graveyard or sacrifice a Food.'],
-['Time travel','For each permanent you control and suspended card you own with a time counter, you may add or remove one time counter.'],
-['Role','A Role is an Aura token that gives the enchanted creature a bonus; a creature can only have one Role from each player.'],
-['Treasure','A Treasure token: {T}, sacrifice it: add one mana of any color.'],
-['Food','A Food token: {2}, {T}, sacrifice it: gain 3 life.'],
-['Clue','A Clue token: {2}, sacrifice it: draw a card.'],
-['Blood','A Blood token: {1}, {T}, discard a card, sacrifice it: draw a card.'],
-['Transform','Turn this double-faced card over to its other face.'],
-['Regenerate','The next time it would be destroyed this turn, instead tap it, remove it from combat and remove all damage from it.'],
-['Sacrifice','Put a permanent you control into its owner’s graveyard (it isn’t “destroyed”, so indestructible doesn’t stop it).'],
-['Exile','Move it to the exile zone, outside the game; it doesn’t go to the graveyard.'],
-['Detain','Until your next turn, the permanent can’t attack or block and its activated abilities can’t be used.'],
-['Tap','Turn it sideways; tapped permanents can’t attack or use {T} abilities until they untap.'],
-['Equipped','Refers to the creature this Equipment is attached to.'],
-];
-function fxKwFind(c){if(!c)return [];const kws=String(c.keywords||'').toLowerCase(),txt=String(c.text||'').toLowerCase().replace(/\([^)]*\)/g,' ');
-  const seen=new Set(),out=[];
-  const hit=k=>{const w=k.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),re=new RegExp('(^|[^a-z])'+w+'(s|es|ed|d|ing)?([^a-z]|$)');return (kws&&re.test(kws))||re.test(txt)};
-  [...FXKW].sort((a,b)=>b[0].length-a[0].length).forEach(([k,d])=>{if(seen.has(k))return;
-    /* skip generic words that only count as keywords in a few contexts */
-    if(['Tap','Exile','Sacrifice','Transform','Equipped','Enchant','Treasure','Food','Clue','Blood','Role','Partner','Protection','Flash','Fight','Visit','Suspect','Learn','Gift'].includes(k)&&!new RegExp('(^|, )'+k.toLowerCase()+'($|,)').test(kws)){
-      if(k==='Fight'&&/\bfights?\b/.test(txt)){seen.add(k);out.push([k,d])}
-      if(k==='Treasure'||k==='Food'||k==='Clue'||k==='Blood'){if(new RegExp('\\b'+k.toLowerCase()+' tokens?\\b').test(txt)){seen.add(k);out.push([k,d])}}
-      if(k==='Protection'&&/\bprotection from\b/.test(txt)){seen.add(k);out.push([k,d])}
-      if(k==='Flash'&&/(^|\n)flash(\n|$)/.test(txt)){seen.add(k);out.push([k,d])}
-      if(k==='Transform'&&/\btransforms?\b/.test(txt)){seen.add(k);out.push([k,d])}
-      if(k==='Enchant'&&/(^|\n)enchant /.test(txt)){seen.add(k);out.push([k,d])}
-      return}
-    if(hit(k)){if(k==='First strike'&&seen.has('Double strike')&&!/first strike/.test(txt.replace(/double strike/g,'')))return;if(k==='Cycling'&&seen.has('Landcycling')&&!/(^|[^a-z])cycling/.test(txt.replace(/\w+cycling/g,'')))return;if(k==='Kicker'&&seen.has('Multikicker')&&!/(^|[^a-z])kicker/.test(txt.replace(/multikicker/g,'')))return;if(k==='Morph'&&seen.has('Megamorph'))return;if(k==='Manifest'&&seen.has('Manifest dread')&&!/manifest(?! dread)/.test(txt))return;
-      seen.add(k);out.push([k,d])}});
-  /* landwalk variants */
-  if(/\b(plains|island|swamp|mountain|forest|desert)walk\b/.test(kws+' '+txt)&&!seen.has('Landwalk'))out.push(['Landwalk',FXKW.find(x=>x[0]==='Landwalk')[1]]);
-  return out.sort((a,b)=>txt.indexOf(a[0].toLowerCase())-txt.indexOf(b[0].toLowerCase()))}
+['Pokémon ex','A powerful Pokémon. When it is Knocked Out, your opponent takes 2 Prize cards instead of 1.',' ex'],
+['Pokémon V','A powerful Pokémon. When it is Knocked Out, your opponent takes 2 Prize cards.',' V'],
+['VSTAR','Evolves from a Pokémon V. Knocked Out = 2 Prize cards. Its VSTAR Power can be used only once per game (you get one VSTAR Power in total).',' VSTAR'],
+['VMAX','Evolves from a Pokémon V. When it is Knocked Out, your opponent takes 3 Prize cards.',' VMAX'],
+['Pokémon-GX','Knocked Out = 2 Prize cards. Its GX attack can be used only once per game (one GX attack in total).',' GX'],
+['Pokémon-EX','Knocked Out = 2 Prize cards (older cards, Expanded).',' EX'],
+['Tera','A Tera Pokémon ex takes no damage from attacks while it is on the Bench.'],
+['ACE SPEC','A very strong Trainer or Energy. A deck may include only 1 ACE SPEC card in total.'],
+['Radiant','A deck may include only 1 Radiant Pokémon in total.'],
+['Ability','Something the Pokémon can do or that is always on. It is not an attack, so using it doesn’t end your turn.'],
+['Weakness','Attacks from Pokémon of this type do more damage to it (usually double).'],
+['Resistance','Attacks from Pokémon of this type do less damage to it (usually 30 less).'],
+['Retreat','The Energy you discard from this Pokémon to switch it with one of your Benched Pokémon (once per turn).'],
+['Special Condition','Asleep, Burned, Confused, Paralyzed or Poisoned. They wear off when the Pokémon moves to the Bench or evolves.'],
+['Asleep','The Pokémon can’t attack or retreat. Flip a coin between turns: heads, it wakes up.'],
+['Burned','Put 2 damage counters on it between turns, then flip a coin: heads, it is no longer Burned.'],
+['Confused','When it attacks, flip a coin: tails, the attack does nothing and it takes 3 damage counters.'],
+['Paralyzed','It can’t attack or retreat during its owner’s next turn.'],
+['Poisoned','Put 1 damage counter on it between turns.'],
+['Prize cards','You set aside 6 Prize cards at the start. Take one (or more) each time you Knock Out an opponent’s Pokémon; take them all to win.'],
+['Supporter','A Trainer card. You can play only 1 Supporter card during each of your turns.'],
+['Stadium','A Trainer card that stays in play for both players until another Stadium replaces it. Only 1 per turn.'],
+['Pokémon Tool','A Trainer card you attach to one of your Pokémon. Each Pokémon can have only 1 Tool.'],
+['Item','A Trainer card. You can play as many Items as you like during your turn.'],
+['Evolve','Put a Stage 1 card on its Basic Pokémon (or a Stage 2 on its Stage 1). Not on your first turn, or on a Pokémon that came into play this turn.'],
+['Rare Candy','Lets a Basic Pokémon evolve straight into its Stage 2, skipping the Stage 1.'],
+['Damage counter','Each damage counter is 10 damage. A Pokémon is Knocked Out when its damage reaches its HP.'],
+['Bench','Up to 5 Pokémon waiting behind your Active Pokémon.']];
+/* which terms apply to this card: its type, stage/suffix and words in its text */
+function fxKwFind(c){if(!c)return [];const txt=String(c.text||'').toLowerCase(),sub=String(c.subtype||''),out=[],add=k=>{const x=FXKW.find(y=>y[0]===k);if(x&&!out.some(y=>y[0]===k))out.push([x[0],x[1]])};
+  FXKW.forEach(([k,,suf])=>{if(suf&&String(c.name||'').endsWith(suf))add(k)}); /* by the name's ending, case-sensitive: “Charizard ex” vs older “Charizard-EX”/“… EX” */
+  if(/\btera\b/.test(txt))add('Tera');if(c.ace)add('ACE SPEC');if(c.radiant)add('Radiant');if(/\[ability\]|\bability\b/.test(txt))add('Ability');
+  if(c.type==='Supporter'||c.type==='Stadium'||c.type==='Pokémon Tool'||c.type==='Item')add(c.type);
+  if(/stage [12]/i.test(sub))add('Evolve');if(/^rare candy$/i.test(c.name))add('Rare Candy');
+  ['Asleep','Burned','Confused','Paralyzed','Poisoned'].forEach(k=>{if(new RegExp('\\b'+k.toLowerCase()+'\\b').test(txt))add(k)});
+  if(/prize card/.test(txt))add('Prize cards');if(/damage counter/.test(txt))add('Damage counter');return out}
 function fxKwBox(c){const L=fxKwFind(c);if(!L.length)return '';
-  return `<div class="sec kwbox"><h4>Abilities explained</h4><ul>${L.map(([k,d])=>`<li><b>${esc(k)}</b> — ${symHtml(d)}</li>`).join('')}</ul></div>`}
+  return `<div class="sec kwbox"><h4>Terms explained</h4><ul>${L.map(([k,d])=>`<li><b>${esc(k)}</b> — ${symHtml(d)}</li>`).join('')}</ul></div>`}
 
+
+/* ======================= Pokémon collector and player extras (owner request: “add them all”) =======================
+   Owner rules for all of these: nothing changes without a confirmation first, and any detail that isn't known yet
+   (condition, grade, version, printing) can be skipped and filled in or changed later from the card page. */
+
+/* ---------- printing rarity: secret rares and special art ---------- */
+const fxRar=p=>({prar:(p&&p.ptcg&&p.ptcg.rarity)||(p&&p.rarity)||'',setSize:(p&&p.ptcg&&p.ptcg.setSize)||null});
+// a printing's special label: numbered above the set size (245/191) = Secret Rare, else the special-art rarities
+function fxSpecialOf(x){if(!x)return '';const n=parseInt(x.cn),r=String(x.prar||'');
+  if(/special illustration/i.test(r))return 'Special Illustration Rare';if(/hyper|gold|secret/i.test(r))return r;if(/illustration rare/i.test(r))return 'Illustration Rare';
+  if(x.setSize&&n>x.setSize)return 'Secret Rare';if(/shiny|rainbow|ultra|full art|amazing|trainer gallery/i.test(r))return r;return ''}
+const fxSpecialList=c=>c&&!c.custom?fxCopyList(c).map(fxSpecialOf):[];
+const fxSpecial=c=>fxSpecialList(c).find(Boolean)||'';
+const fxSpecialTag=c=>{const s=fxSpecial(c);return s?`<span class="srtag" title="${esc(s)}">★ ${/secret/i.test(s)?'SECRET':/special/i.test(s)?'SIR':/illustration/i.test(s)?'IR':/hyper|gold/i.test(s)?'GOLD':'RARE'}</span>`:''};
+
+/* ---------- condition, grading and special versions, per copy (c.copy[k], k = copy number - 1) ---------- */
+const FXCOND=[['NM','Near Mint'],['LP','Lightly Played'],['MP','Moderately Played'],['HP','Heavily Played'],['DMG','Damaged']];
+const FXGRADERS=['PSA','CGC','BGS','TAG','ACE','Other'];
+const FXVERS=['1st Edition','Shadowless','Unlimited','Stamped promo','Prerelease stamp','Staff stamp','Poké Ball reverse holo','Master Ball reverse holo','Other'];
+const fxCopyInfo=(c,k)=>((c&&c.copy)||[])[k]||{};
+const fxCondTxt=x=>[x.cond&&(FXCOND.find(y=>y[0]===x.cond)||[0,x.cond])[1],x.co&&`${x.co} ${x.g||''}`.trim(),x.ver].filter(Boolean).join(' · ');
+function fxCondBox(c){if(!c||!findCard(c.name)||!isReal(c)||c.custom&&!c.qty)return '';const q=esc(JSON.stringify(c.name)),n=Math.min(c.qty,40);
+  const rows=Array.from({length:n},(_,k)=>{const t=fxCondTxt(fxCopyInfo(c,k));return `<div class="kv"><span>${c.qty>1?'Copy '+(k+1):'Your copy'}</span><b>${t?esc(t):'<span class="mut" style="font-weight:400">not set</span>'} ${RO?'':`<button class="qb" style="margin-left:6px" title="Set condition" onclick="fxCondEdit(${q},${k})">✎</button>`}</b></div>`}).join('');
+  return `<div class="sec"><h4>Condition &amp; grading</h4>${rows}${c.qty>n?`<p class="mut" style="font-size:12px">Showing the first ${n} copies.</p>`:''}<p class="mut" style="margin:6px 0 0;font-size:12px">Optional. Leave anything you’re not sure about as “not set” and fill it in later.</p></div>`}
+function fxCondEdit(name,k){const c=findCard(name);if(!c||RO)return;const x=fxCopyInfo(c,k),q=esc(JSON.stringify(c.name)),opt=(L,v)=>`<option value="">Not set / skip for now</option>`+L.map(y=>{const [val,lab]=Array.isArray(y)?y:[y,y];return `<option value="${esc(val)}" ${val===v?'selected':''}>${esc(lab)}</option>`}).join('');
+  openM(`<button onclick="showCard(${q})">← Back</button><h3>${esc(c.name)}${c.qty>1?` · copy ${k+1}`:''}</h3><p class="mut">Everything here is optional. Pick “Not set” for anything you don’t know yet — you can change it any time.</p><div class="f">
+  <label>Condition</label><select id="cd_c">${opt(FXCOND,x.cond)}</select>
+  <label>Graded by</label><select id="cd_o" onchange="$('#cd_gw').hidden=!this.value">${opt(FXGRADERS,x.co)}</select>
+  <div id="cd_gw" ${x.co?'':'hidden'}><label>Grade</label><input id="cd_g" value="${esc(x.g||'')}" placeholder="e.g. 10, 9.5, Pristine 10" maxlength="20"></div>
+  <label>Special version</label><select id="cd_v">${opt(FXVERS,x.ver)}</select>
+  ${c.qty>1?`<label style="font-weight:400"><input type="checkbox" id="cd_all"> Use this for every copy of ${esc(c.name)}</label>`:''}</div>
+  <div class="row"><button onclick="showCard(${q})">Cancel</button><button class="pri" onclick="fxCondSave(${q},${k})">Save</button></div>`,()=>showCard(c.name))}
+async function fxCondSave(name,k){const c=findCard(name);if(!c)return;const co=$('#cd_o').value,n={cond:$('#cd_c').value,co,g:co?($('#cd_g').value||'').trim():'',ver:$('#cd_v').value},all=$('#cd_all')&&$('#cd_all').checked;
+  Object.keys(n).forEach(y=>{if(!n[y])delete n[y]});const ks=all?Array.from({length:c.qty},(_,i)=>i):[k],old=fxCondTxt(fxCopyInfo(c,k))||'not set',now=fxCondTxt(n)||'not set';
+  if(!all&&old===now)return showCard(c.name);
+  if(!(await ask(`Save for ${all?'all '+c.qty+' copies':c.qty>1?'copy '+(k+1):'your copy'} of ${c.name}?\n\n${all?'':old+' → '}${now}`)))return;
+  c.copy=c.copy||[];ks.forEach(i=>{c.copy[i]=Object.keys(n).length?Object.assign({},n):null});while(c.copy.length&&!c.copy[c.copy.length-1])c.copy.pop();if(!c.copy.length)delete c.copy;
+  logEdit(c.name,all?'Condition (all copies)':c.qty>1?`Condition (copy ${k+1})`:'Condition',all?'':old,now);save();toast('Saved');showCard(c.name)}
+
+/* ---------- browse by Pokémon: every card of one Pokédex number (Charizard, Charizard ex, Radiant Charizard, …) ---------- */
+const fxDexBtn=c=>c&&c.dex&&!RO?`<button style="width:100%;margin:6px 0" onclick="fxDexShow(${+c.dex},${esc(JSON.stringify(fxSpecies(c.name)))})">🔎 All my ${esc(fxSpecies(c.name))} cards</button>`:'';
+const fxSpecies=n=>String(n||'').replace(/^(Radiant|Dark|Light|Shining|Alolan|Galarian|Hisuian|Paldean|Mega|M)\s+/i,'').replace(/^.*?['’]s\s+/,'').replace(/\s+(ex|EX|GX|V|VMAX|VSTAR|V-UNION|BREAK|LV\.X|Prime|LEGEND|δ|◇|☆|Star)$/,'').trim()||n;
+function fxDexShow(n,label){closeM();V.dex=n;V.dexName=label;V.q='';if(V.view!=='collection')go('collection');else render();scrollTo(0,0)}
+
+/* ---------- More → Set completion ---------- */
+// owned printings per set (verified copies only, since an unverified copy's set isn't confirmed)
+function fxSetOwned(){const m={};let unv=0;D.cards.filter(c=>isReal(c)&&!c.custom).forEach(c=>{fxCopyList(c).forEach(x=>{if(!x||!x.set){if(!fxBasic(c))unv++;return}(m[x.set]=m[x.set]||new Set()).add(String(x.cn))})});return {m,unv}}
+const fxCnMain=(cn,size)=>{const n=parseInt(cn);return !size||isNaN(n)||n<=size};
+function fxSetsView(){const {m,unv}=fxSetOwned(),ids=Object.keys(m);
+  setTimeout(async()=>{const S=await tcgSetsLoad().catch(()=>null),el=$('#setlist');if(!el)return;if(!S){el.innerHTML='<p class="mut">The set list needs an internet connection the first time. Try again when you’re online.</p>';return}
+    const rows=ids.sort((a,b)=>(S.order[b]??-1)-(S.order[a]??-1)).map(id=>{const size=S.size[id]||0,tot=S.total[id]||0,own=[...m[id]],main=own.filter(cn=>fxCnMain(cn,size)).length,sec=own.length-main,pc=size?Math.min(100,Math.round(main/size*100)):0;
+      return `<div class="res" onclick="fxSetOpen('${esc(id)}')"><span style="flex:1"><b>${esc(S.name[id]||id)}</b> <span class="mut" style="font-size:12px">${esc(id.toUpperCase())}</span><br><span class="mut" style="font-size:12px">${main}${size?' of '+size:''} cards${sec?` · ${sec}${tot>size?' of '+(tot-size):''} secret`:''}${size&&main>=size?' · ✓ complete':''}</span><div class="pbar" style="margin-top:4px"><i style="width:${pc}%"></i></div></span><b>›</b></div>`}).join('');
+    el.innerHTML=rows||'<p class="mut">No verified cards yet. When you add a card and pick its printing, its set shows up here.</p>'},0);
+  return `<h3>Set completion</h3><p class="mut">How much of each set you own (different card numbers, counted once each). Secret rares — cards numbered above the set size, like 245/191 — are counted separately. Tap a set to see what’s missing.</p>${unv?`<p class="mut" style="font-size:13px">${unv} ${unv===1?'copy isn’t':'copies aren’t'} counted because ${unv===1?'its':'their'} printing isn’t verified yet (🎨 on the card page). You can verify them any time.</p>`:''}<div id="setlist"><p class="mut">Loading sets…</p></div>`}
+async function fxSetOpen(id,missOnly){const S=await tcgSetsLoad().catch(()=>null);openM(`<h3>${esc((S&&S.name[id])||id)}</h3><p class="mut">Loading the set’s card list…</p>`);
+  let s=null;try{s=await tcgGet('sets/'+encodeURIComponent(id))}catch(e){}
+  if(!s||!s.cards)return openM(`<h3>${esc(id)}</h3><p class="mut">Couldn’t load this set’s card list (are you online?). Try again in a moment.</p>`);
+  const own=fxSetOwned().m[id]||new Set(),size=(s.cardCount&&s.cardCount.official)||0,cards=s.cards.filter(b=>!missOnly||!own.has(String(b.localId))),mainOwn=s.cards.filter(b=>fxCnMain(b.localId,size)&&own.has(String(b.localId))).length,miss=s.cards.filter(b=>fxCnMain(b.localId,size)&&!own.has(String(b.localId)));
+  window.FXSETMISS={id,name:s.name,list:miss.map(b=>`${b.localId} ${b.name}`)};
+  openM(`<h3>${esc(s.name)}</h3><p>${mainOwn}${size?' of '+size:''} cards${size&&mainOwn>=size?' — <b style="color:#4cd07d">complete ✓</b>':''}</p>
+  <div class="row"><button class="${missOnly?'':'pri'}" onclick="fxSetOpen('${esc(id)}',false)">All cards</button><button class="${missOnly?'pri':''}" onclick="fxSetOpen('${esc(id)}',true)">Missing only (${miss.length})</button>${miss.length?'<button onclick="fxSetMissCopy()">📋 Copy missing list</button>':''}</div>
+  <div class="grid">${cards.map(b=>{const has=own.has(String(b.localId)),sec=!fxCnMain(b.localId,size);return `<div class="tile" style="${has?'':'opacity:.38'}"><div class="art">${b.image?`<img loading="lazy" src="${esc(b.image)}/low.webp" alt="">`:'<div class="qbox">?</div>'}${has?'<span class="vf">✓</span>':''}${sec?'<span class="srtag">★ SECRET</span>':''}</div><div class="nm setcap"><b>${esc(b.name)}</b><span>#${esc(b.localId)}${size&&!sec?'/'+size:''}</span></div></div>`}).join('')||'<p class="mut">Nothing missing — this set is complete!</p>'}</div>`)}
+async function fxSetMissCopy(){const M=window.FXSETMISS;if(!M)return;const t=`Missing from ${M.name}:\n`+M.list.join('\n');try{await navigator.clipboard.writeText(t);toast('Missing list copied')}catch(e){openM(`<h3>Missing list</h3><textarea rows="14" readonly style="width:100%">${esc(t)}</textarea>`)}}
+
+/* ---------- rotation: the oldest regulation mark still legal in Standard leaves at the next rotation (usually April) ---------- */
+function fxRotMark(){const ms=D.cards.filter(c=>c.reg&&c.leg&&c.leg.standard==='l').map(c=>c.reg).sort();return ms[0]||''}
+function fxRotBox(i){const d=D.decks[i];if(!d||d.format!=='Standard')return '';const mk=fxRotMark();if(!mk)return '';
+  const L=d.cards.filter(e=>fxMainQ(e)>0).map(e=>({e,c:findCard(e.name)})).filter(x=>x.c&&!fxBasic(x.c)&&x.c.reg===mk);if(!L.length)return '';
+  return `<div class="sec"><h4>🔄 Rotation watch</h4><p class="mut" style="margin:0 0 6px">${sum(L.map(x=>x.e),e=>fxMainQ(e))} cards in this deck have regulation mark <b>${esc(mk)}</b>, the oldest one in Standard. They are likely to leave Standard at the next rotation (usually in April). A reprint with a newer mark keeps a Trainer legal.</p>${L.map(x=>`<div class="kv"><span>${cl(x.c.name)}</span><b>×${fxMainQ(x.e)}</b></div>`).join('')}</div>`}
+
+/* ---------- Pokémon TCG Live export: “Pokémon: N / Trainer: N / Energy: N” sections, lines “4 Name SET 123” ---------- */
+async function fxPtcglText(d){const grp={'Pokémon':[],'Trainer':[],'Energy':[]},abbr={};
+  const ents=d.cards.filter(e=>fxMainQ(e)>0).map(e=>({e,c:findCard(e.name)||e}));
+  for(const set of [...new Set(ents.map(x=>x.c.set).filter(Boolean))]){try{const s=await tcgGet('sets/'+encodeURIComponent(set));abbr[set]=(s&&s.abbreviation&&s.abbreviation.official)||''}catch(e){abbr[set]=''}}
+  let unk=0;ents.forEach(({e,c})=>{const code=c.set&&abbr[c.set],ln=`${fxMainQ(e)} ${c.name}${code&&c.cn?` ${code} ${c.cn}`:''}`;if(!code)unk++;grp[fxGrp(c)].push(ln)});
+  const t=Object.entries(grp).map(([k,L])=>`${k}: ${sum(L.map(l=>({qty:parseInt(l)})))}\n${L.join('\n')}`).join('\n\n')+`\n\nTotal Cards: ${sum(ents.map(x=>({qty:fxMainQ(x.e)})))}`;return {t,unk}}
+async function fxPtcglCopy(i){const d=D.decks[i];if(!d)return;toast('Preparing the list…');const {t,unk}=await fxPtcglText(d);
+  const note=unk?`<p class="mut" style="font-size:13px">${unk} ${unk===1?'line has':'lines have'} no set code because the printing isn’t verified or known yet. Pokémon TCG Live may ask you to pick those cards — or verify them (🎨) and copy again.</p>`:'';
+  try{await navigator.clipboard.writeText(t);openM(`<h3>Copied for Pokémon TCG Live</h3><p>In Pokémon TCG Live, open <b>Decks → + (New deck) → Import</b> and paste. Most deck sites (e.g. Limitless) accept the same list.</p>${note}<textarea rows="12" readonly style="width:100%">${esc(t)}</textarea>`)}
+  catch(e){openM(`<h3>Copy this list</h3>${note}<textarea rows="14" readonly style="width:100%" onfocus="this.select()">${esc(t)}</textarea>`)}}

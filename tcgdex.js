@@ -28,7 +28,7 @@
        regulationMark, dexId, attacks, abilities, weaknesses, resistances, retreat, legal}
    Pokémon TCG Pocket (digital) cards are left out everywhere. */
 const TCG_API='https://api.tcgdex.net/v2/en/';
-const TCG_SETS_KEY='ptcg_tcgsets_v1',TCG_SETS_TTL=7*864e5;
+const TCG_SETS_KEY='ptcg_tcgsets_v2',TCG_SETS_TTL=7*864e5;
 /* ---------- lookup limits (owner request: be a polite user of the free TCGdex service) ----------
    TCGdex publishes no hard rate limit and sends no rate-limit headers, so the app sets its own:
    • TCG_MAX_PAR requests at a time and at least TCG_GAP ms between request starts (≈8 per second at most), for the whole app;
@@ -72,8 +72,8 @@ function tcgSetsLoad(){if(tcgSetsP)return tcgSetsP;tcgSetsP=(async()=>{
   let c=null;try{c=JSON.parse(localStorage.getItem(TCG_SETS_KEY)||'null')}catch(e){}
   if(c&&Date.now()-c.t<TCG_SETS_TTL)return c;
   try{const [list,pocket]=await Promise.all([tcgGet('sets'),tcgGet('series/tcgp')]);
-    const skip=new Set(((pocket&&pocket.sets)||[]).map(s=>s.id)),o={t:Date.now(),order:{},name:{},rel:(c&&c.rel)||{},skip:[...skip]};
-    (list||[]).forEach((s,i)=>{o.order[s.id]=i;o.name[s.id]=s.name});try{localStorage.setItem(TCG_SETS_KEY,JSON.stringify(o))}catch(e){}return o}
+    const skip=new Set(((pocket&&pocket.sets)||[]).map(s=>s.id)),o={t:Date.now(),order:{},name:{},size:{},total:{},rel:(c&&c.rel)||{},skip:[...skip]};
+    (list||[]).forEach((s,i)=>{o.order[s.id]=i;o.name[s.id]=s.name;const n=s.cardCount||{};if(n.official)o.size[s.id]=n.official;if(n.total)o.total[s.id]=n.total});try{localStorage.setItem(TCG_SETS_KEY,JSON.stringify(o))}catch(e){}return o}
   catch(e){tcgSetsP=null;if(c)return c;throw e}})();return tcgSetsP}
 const tcgSetOf=id=>{const m=String(id).match(/^(.+)-[^-]+$/);return m?m[1]:''};
 async function tcgSkip(id){const S=await tcgSetsLoad().catch(()=>null);return !!(S&&S.skip.includes(tcgSetOf(id)))}
@@ -84,6 +84,8 @@ async function tcgRelease(setId){const S=await tcgSetsLoad().catch(()=>null);if(
 
 /* ---------- card shape ---------- */
 const TCG_SYM={Grass:'G',Fire:'R',Water:'W',Lightning:'L',Psychic:'P',Fighting:'F',Darkness:'D',Metal:'M',Fairy:'Y',Dragon:'N',Colorless:'C'};
+/* a card's Pokémon types (basic Energy: the type in its name) */
+const tcgTypes=c=>{if((c.types||[]).length)return c.types;if(c.category==='Energy'){const m=String(c.name||'').match(/\b(Grass|Fire|Water|Lightning|Psychic|Fighting|Darkness|Metal|Fairy|Dragon)\b/i);if(m)return [m[1][0].toUpperCase()+m[1].slice(1).toLowerCase()]}return []};
 const tcgCost=a=>(a||[]).map(t=>'{'+(TCG_SYM[t]||t)+'}').join('');
 function tcgText(c){const L=[];
   (c.abilities||[]).forEach(a=>L.push(`[${a.type||'Ability'}] ${a.name}: ${a.effect||''}`.trim()));
@@ -106,11 +108,11 @@ async function tcgCard(c){const setId=(c.set&&c.set.id)||tcgSetOf(c.id),S=await 
     set:setId,set_name:(c.set&&c.set.name)||(S&&S.name[setId])||setId,set_type:/p$|promo/i.test(setId)?'promo':'expansion',collector_number:String(c.localId??''),
     released_at:await tcgRelease(setId),image_uris:tcgImgs(c.image),artist:c.illustrator||'',rarity:c.rarity||'',
     finishes:tcgFinishes(c.variants),prices:tcgPrices(c),legalities:{standard:tcgLeg(c.legal&&c.legal.standard),expanded:tcgLeg(c.legal&&c.legal.expanded)},
-    type_line:tcgType(c),oracle_text:tcgText(c),mana_cost:'',cmc:0,colors:[],color_identity:[],keywords:c.suffix?[c.suffix]:[],
+    type_line:tcgType(c),oracle_text:tcgText(c),mana_cost:'',cmc:0,colors:tcgTypes(c).map(t=>TCG_SYM[t]||t),color_identity:tcgTypes(c).map(t=>TCG_SYM[t]||t),keywords:c.suffix?[c.suffix]:[],
     booster:true,promo:false,full_art:false,frame_effects:[],promo_types:[],border_color:'black',
     prints_search_uri:tcgPrintsUrl(c.name),
-    ptcg:{category:c.category,hp:c.hp??null,types:c.types||[],stage:c.stage||'',evolveFrom:c.evolveFrom||'',suffix:c.suffix||'',trainerType:c.trainerType||'',energyType:c.energyType||'',
-      regulationMark:c.regulationMark||'',dexId:c.dexId||[],attacks:c.attacks||[],abilities:c.abilities||[],weaknesses:c.weaknesses||[],resistances:c.resistances||[],retreat:c.retreat??null,legal:c.legal||{},rarity:c.rarity||''}}}
+    ptcg:{category:c.category,hp:c.hp??null,types:tcgTypes(c),stage:c.stage||'',evolveFrom:c.evolveFrom||'',suffix:c.suffix||'',trainerType:c.trainerType||'',energyType:c.energyType||'',
+      setSize:(c.set&&c.set.cardCount&&c.set.cardCount.official)||(S&&S.size&&S.size[setId])||null,regulationMark:c.regulationMark||'',dexId:c.dexId||[],attacks:c.attacks||[],abilities:c.abilities||[],weaknesses:c.weaknesses||[],resistances:c.resistances||[],retreat:c.retreat??null,legal:c.legal||{},rarity:c.rarity||''}}}
 /* a card from a list (brief: id, localId, name, image) when the full record isn't needed */
 async function tcgBrief(b){const setId=tcgSetOf(b.id),S=await tcgSetsLoad().catch(()=>null);
   return {object:'card',id:b.id,oracle_id:'ptcg:'+b.name,name:b.name,lang:'en',set:setId,set_name:(S&&S.name[setId])||setId,collector_number:String(b.localId??''),
