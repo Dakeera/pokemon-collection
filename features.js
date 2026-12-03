@@ -1,4 +1,4 @@
-/* Pokemon DeckMaster — feature modules shared by the web version and the Android app.
+/* PokeDeckMaster — feature modules shared by the web version and the Android app.
    Loaded before the main script in index.html. Nothing here runs at load time except declarations;
    every function uses the main script's globals (D, V, render, …) only when it is called. */
 let RO=null,MINE=null,DRAFT=null,CAM=null,OC=null,CIMG={};
@@ -465,7 +465,7 @@ async function fxImpCommit(){
   D.decks.push({name,format:IMP.dfmt,sleeve:'',commander:isCmdFmt(IMP.dfmt)?(cm?cm.name:cards[0].name):'',info:'Imported deck list',cards,tokens:[]});
   save();IMP.stage='idle';IMP.items=null;IMP.dtext='';IMP.dname='';go('decks');V.deck=D.decks.length-1;render();scrollTo(0,0);toast(`Deck created${added?` — ${fxPl(added,'card')} added to your collection`:''}`);fetchArt()}
 function fxTemplate(){fxDownload('Name,Quantity,Set code,Collector number,Finish,Price,Notes\r\nLightning Bolt,4,m11,146,Normal,,\r\nSol Ring,1,c21,263,Foil,2.50,From Sam\r\nLlanowar Elves,2,,,,,Only the name is required\r\n','ptcg-import-template.csv','text/csv')}
-function fxGuide(){fxDownload(`Pokemon DeckMaster — bulk import guide
+function fxGuide(){fxDownload(`PokeDeckMaster — bulk import guide
 
 1. Open mtg-import-template.csv in Excel, Google Sheets or Numbers.
 2. Put one card per row. Only "Name" is required.
@@ -725,7 +725,7 @@ async function fxVerify(text,sig,pub){const s=fxSubtle();if(!s||!sig||!pub)retur
 function fxIdentity(name){if(!D.uid){D.uid=fxUuid();D.created=D.created||today()}if(name!=null)D.owner=name;D.friends=D.friends||[];fxKeys()}
 function fxInitId(){D.friends=D.friends||[];if(!D.uid&&(D.cards.length||D.decks.length))fxIdentity();else if(D.uid&&!D.keys)fxKeys()}
 function fxWelcome(){if(D.uid||D.cards.length||D.decks.length||V.noWelcome)return false;$('#nav').innerHTML='';
-  $('#main').innerHTML=`<div style="max-width:460px;margin:6vh auto 0;text-align:center"><img src="icons/icon-192.png" alt="" style="width:96px;height:96px;border-radius:22px"><h2>Welcome to Pokemon DeckMaster</h2>
+  $('#main').innerHTML=`<div style="max-width:460px;margin:6vh auto 0;text-align:center"><img src="icons/icon-192.png" alt="" style="width:96px;height:96px;border-radius:22px"><h2>Welcome to PokeDeckMaster</h2>
   <p class="mut">Track your Magic cards and decks. Everything stays on this device — there is no account and no login.</p>
   <div class="f" style="text-align:left"><label>Name your collection</label><input id="wname" maxlength="40" placeholder="e.g. Nick’s collection"></div><br><button class="pri big" style="width:100%" onclick="fxStart()">Start my collection</button>
   <p class="mut" style="margin:18px 0 6px">Already have one?</p><label class="btn big" style="display:block">⬆ Restore my backup<input type="file" accept=".json,.sqlite,.db,application/json,application/octet-stream" hidden onchange="fxOpenFile(this.files[0],'restore');this.value=''"></label>
@@ -738,7 +738,7 @@ function fxAsk(title,body,btns){window.FXASK=btns.map(b=>()=>{closeM();b.fn&&b.f
 const fxWho=(name,uid)=>`<b>${esc(name||'(no name)')}</b>${uid?` <span class="mut">· ID ${esc(fxCode(uid))}</span>`:' <span class="mut">· no ID (older file)</span>'}`;
 
 /* ---------- one way in for every file: backup, share file, or someone else's backup ---------- */
-async function fxOpenFile(f,hint){if(!f)return;let j;try{j=await fxReadBackup(f)}catch(e){return toast('That file isn’t a Pokemon DeckMaster backup or share file')}
+async function fxOpenFile(f,hint){if(!f)return;let j;try{j=await fxReadBackup(f)}catch(e){return toast('That file isn’t a PokeDeckMaster backup or share file')}
   if(j.kind==='ptcg-share')return fxGotShare(j);if(j.xfer)return fxGotDevice(j);return fxGotBackup(j,f,hint)}
 async function fxRestoreAsk(j){let m=`Restore this backup? It replaces everything currently in the app (${D.cards.length} card titles, ${fxPl(D.decks.length,'deck')}).`;
   if(j.updated&&D.updated&&j.updated<D.updated-60000&&D.cards.length)m+=`\n\n⚠ This backup is OLDER than what is in the app now.\nBackup last changed: ${new Date(j.updated).toLocaleString()}\nApp last changed: ${new Date(D.updated).toLocaleString()}\nAnything you changed since then will be lost.`;
@@ -882,20 +882,20 @@ async function fxShortUrl(url){const api='https://tinyurl.com/api-create.php?url
   /* web fallback when TinyURL doesn't allow browser requests: is.gd via JSONP */
   return await new Promise(res=>{const cb='fxIsgd'+Date.now(),s=document.createElement('script'),done=v=>{delete window[cb];s.remove();res(v)};const t=setTimeout(()=>done(''),12000);
     window[cb]=j=>{clearTimeout(t);done(ok(j&&j.shorturl))};s.onerror=()=>{clearTimeout(t);done('')};s.src='https://is.gd/create.php?format=json&callback='+cb+'&url='+encodeURIComponent(url);document.head.appendChild(s)})}
-async function fxSendLink(d,url,short){const title=fxDeckTitle(d),text=`${title} — a Pokemon DeckMaster deck`;
+async function fxSendLink(d,url,short){const title=fxDeckTitle(d),text=`${title} — a PokeDeckMaster deck`;
   try{if(isNative()&&window.Capacitor.Plugins.Share){await window.Capacitor.Plugins.Share.share({title,text,url,dialogTitle:'Share deck link'});return}
     if(navigator.share){await navigator.share({title,text,url});return}}catch(e){if(e&&(e.name==='AbortError'||/cancel/i.test(String(e.message))))return}
   navigator.clipboard.writeText(url).then(()=>toast(short?'Short link copied — paste it into a message':'Deck link copied — paste it into a message'),()=>askText('Copy this link:',url))}
 async function fxAppLink(i){const d=D.decks[i];fxSendLink(d,fxLinkBase()+'#d='+await fxPackDeck(d),false)}
 async function fxDeckLink(i,tries){tries=tries||0;const d=D.decks[i];if(!D.uid)fxIdentity();
-  const offline=()=>fxAsk('You’re offline',`<p>A short link needs the internet.</p><p class="mut">You can share an <b>app-only link</b> instead: it carries the deck list itself, so it’s longer, but it works without any outside service and opens in Pokemon DeckMaster (app or web).</p>`,[{t:'🔗 Share app-only link',cls:'pri',fn:()=>fxAppLink(i)},{t:'Cancel'}]);
+  const offline=()=>fxAsk('You’re offline',`<p>A short link needs the internet.</p><p class="mut">You can share an <b>app-only link</b> instead: it carries the deck list itself, so it’s longer, but it works without any outside service and opens in PokeDeckMaster (app or web).</p>`,[{t:'🔗 Share app-only link',cls:'pri',fn:()=>fxAppLink(i)},{t:'Cancel'}]);
   if(!navigator.onLine)return offline();
   toast('Making a short link…');const long=fxLinkBase()+'?d='+await fxPackDeck(d),s=await fxShortUrl(long);
   if(s)return fxSendLink(d,s,true);
   if(!navigator.onLine)return offline();
   /* online but no short link: one retry, then the app-only link joins the choices (resets next time Share deck is opened) */
   if(!tries)return fxAsk('Couldn’t make a short link','<p class="mut">The link service (TinyURL) didn’t answer. Try again in a moment, or send the deck as a file.</p>',[{t:'↻ Try again',cls:'pri',fn:()=>fxDeckLink(i,1)},{t:'📄 Send as a file',fn:()=>fxShareFile('deck',i)},{t:'Cancel'}]);
-  fxAsk('Still no short link','<p>The link service still isn’t answering.</p><p class="mut">You can share an <b>app-only link</b> instead: it carries the deck list itself, so it’s longer, but it works without any outside service and opens in Pokemon DeckMaster (app or web). Or send the deck as a file.</p>',[{t:'🔗 Share app-only link',cls:'pri',fn:()=>fxAppLink(i)},{t:'📄 Send as a file',fn:()=>fxShareFile('deck',i)},{t:'Cancel'}])}
+  fxAsk('Still no short link','<p>The link service still isn’t answering.</p><p class="mut">You can share an <b>app-only link</b> instead: it carries the deck list itself, so it’s longer, but it works without any outside service and opens in PokeDeckMaster (app or web). Or send the deck as a file.</p>',[{t:'🔗 Share app-only link',cls:'pri',fn:()=>fxAppLink(i)},{t:'📄 Send as a file',fn:()=>fxShareFile('deck',i)},{t:'Cancel'}])}
 /* A pasted / opened short link: the Android app asks TinyURL where it leads; otherwise the link is opened and comes back through the deck-link page. */
 /* is.gd can tell us where a short link leads (JSONP works in the browser and in the Android app). */
 const fxIsgdLookup=u=>new Promise(res=>{const code=(u.match(/is\.gd\/([A-Za-z0-9_\-]+)/i)||[])[1];if(!code)return res('');const cb='fxIsgdF'+Date.now(),s=document.createElement('script'),done=v=>{delete window[cb];s.remove();res(v||'')};const t=setTimeout(()=>done(''),10000);
@@ -1681,12 +1681,12 @@ async function fxCopySet(c,k,p,fin){if(!(await ask(`Use ${p.set_name} (${String(
   logEdit(c.name,`Printing (copy ${k+1})`,old?`${old.setName} #${old.cn} ✓`:'(not verified)',`${p.set_name} #${p.collector_number} ✓`);save();toast(`Copy ${k+1} verified`);fxCopiesOpen(c.name,true)}
 
 
-/* More → Backup → “📂 Open my backups folder”. Android: opens the phone's file manager at Documents/Pokemon-DeckMaster. Web: a browser can't open folders, so it says where the browser saved them. */
+/* More → Backup → “📂 Open my backups folder”. Android: opens the phone's file manager at Documents/PokeDeckMaster. Web: a browser can't open folders, so it says where the browser saved them. */
 async function fxOpenBkFolder(){
-  if(isNative()){const U=window.Capacitor.Plugins.ApkUpdater;try{if(U&&U.openFolder){const r=await U.openFolder({path:'Documents/Pokemon-DeckMaster'});
+  if(isNative()){const U=window.Capacitor.Plugins.ApkUpdater;try{if(U&&U.openFolder){const r=await U.openFolder({path:'Documents/PokeDeckMaster'});
       /* the phone's file browser opens inside the folder; tapping a backup hands it back here and it opens like any other file (with the usual checks before restoring) */
       if(r&&r.picked&&r.data){const b=atob(r.data),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);await fxOpenFile(new File([u],r.name||'backup',{type:/\.sqlite$/i.test(r.name||'')?'application/x-sqlite3':'application/json'}))}return}}catch(e){if(e&&/too big|Couldn/.test(String(e.message||e)))return toast(String(e.message||e))}
-    return fxAsk('Open your backups folder','<p>Your manual backups are saved in <b>Documents → Pokemon-DeckMaster</b> on this phone (automatic backups are in its <b>autosave</b> folder).</p><p class="mut">Open your phone’s <b>Files</b> app and go to Documents → Pokemon-DeckMaster.</p>',[{t:'OK',cls:'pri'}])}
+    return fxAsk('Open your backups folder','<p>Your manual backups are saved in <b>Documents → PokeDeckMaster</b> on this phone (automatic backups are in its <b>autosave</b> folder).</p><p class="mut">Open your phone’s <b>Files</b> app and go to Documents → PokeDeckMaster.</p>',[{t:'OK',cls:'pri'}])}
   fxAsk('Where your backups are','<p>Your browser saves backup files where it saves downloads — usually the <b>Downloads</b> folder — or wherever you picked in the share sheet (e.g. Google Drive or Files).</p><p class="mut">A web page isn’t allowed to open folders on your device. Open your <b>Files</b> app (iPhone: Files → Downloads, Android: Files → Downloads) to find them. Automatic backups on the web version stay inside the browser — see Automatic backups below.</p>',[{t:'OK',cls:'pri'}])}
 
 
@@ -1718,7 +1718,7 @@ function fxFilterPop(){const L=D.cards,cnt=(k,v)=>L.filter(c=>k==='type'?c.type=
 
 /* ---------- send my collection to my other device ---------- */
 async function fxSendDevice(){if(!D.uid)fxIdentity();if(!D.keys)await fxKeys();
-  if(!(await ask('Send your whole collection to another phone, tablet or computer of yours?\n\nThis is a full private backup — it includes the secret key that signs your share files. Only send it to yourself (for example to your own email, Google Drive or Quick Share).\n\nOn the other device: open Pokemon DeckMaster → More → My profile → “Open a file”, or the welcome screen’s “Restore my backup”.')))return;
+  if(!(await ask('Send your whole collection to another phone, tablet or computer of yours?\n\nThis is a full private backup — it includes the secret key that signs your share files. Only send it to yourself (for example to your own email, Google Drive or Quick Share).\n\nOn the other device: open PokeDeckMaster → More → My profile → “Open a file”, or the welcome screen’s “Restore my backup”.')))return;
   const keys=fxKeyAny()&&await ask(`Also send your saved API key${Object.keys(fxKeys0()).length>1?'s':''} (${fxKeyList()})?\n\nOK = yes, so you don’t have to type it on the other device\nCancel = no`);
   const j=Object.assign(JSON.parse(JSON.stringify(D)),{xfer:{from:isNative()?'Android app':(/iPhone|iPad/i.test(navigator.userAgent)?'iPhone / iPad':'web browser'),at:Date.now()}});
   await fxSend(fxWithImgs(j,keys),`${fxPrefix()}to-my-device_${tsName()}.json`);try{localStorage.setItem(BK,today());localStorage.removeItem(DY)}catch(e){}}
@@ -1895,7 +1895,7 @@ async function fxUpdCheck(manual){if(!isNative())return;UPDST.busy=true;UPDST.ms
   UPDST.busy=false;render()}
 function fxUpdBanner(){if(RO)return '';
   if(isNative()&&UPD&&UPDST.hide!==String(UPD.n)&&V.sub!=='updates')return `<div class="sec" id="updban" style="border:1px solid var(--ac)"><b>⬆ Update 1.${UPD.n} is available</b><p class="mut" style="margin:4px 0">Your collection stays on the phone — updating doesn’t touch it.</p><div class="row" style="margin:0"><button class="pri" onclick="fxUpdRun()">Update now</button><button onclick="UPDST.hide='${UPD.n}';render()">Later</button></div><p class="mut" style="margin:8px 0 0;font-size:12px">Tip: make a backup first, just in case. <button style="padding:3px 9px" onclick="fxUpdBackup()">💾 Back up now</button></p></div>`;
-  if(!isNative()&&WEBUPD&&UPDST.hide!=='web')return `<div class="sec" id="updban" style="border:1px solid var(--ac)"><b>⬆ A new version of Pokemon DeckMaster is ready</b><p class="mut" style="margin:4px 0">Reload to start using it. Your collection is kept.</p><div class="row" style="margin:0"><button class="pri" onclick="fxWebReload()">Reload now</button><button onclick="UPDST.hide='web';render()">Later</button></div><p class="mut" style="margin:8px 0 0;font-size:12px">Tip: make a backup first, just in case. <button style="padding:3px 9px" onclick="fxUpdBackup()">💾 Back up now</button></p></div>`;
+  if(!isNative()&&WEBUPD&&UPDST.hide!=='web')return `<div class="sec" id="updban" style="border:1px solid var(--ac)"><b>⬆ A new version of PokeDeckMaster is ready</b><p class="mut" style="margin:4px 0">Reload to start using it. Your collection is kept.</p><div class="row" style="margin:0"><button class="pri" onclick="fxWebReload()">Reload now</button><button onclick="UPDST.hide='web';render()">Later</button></div><p class="mut" style="margin:8px 0 0;font-size:12px">Tip: make a backup first, just in case. <button style="padding:3px 9px" onclick="fxUpdBackup()">💾 Back up now</button></p></div>`;
   return ''}
 // Backup that doesn't leave the update banner: saves straight away and the banner stays where it is.
 async function fxUpdBackup(){try{await doBackup(false)}catch(e){toast('Backup failed')}}
@@ -1918,7 +1918,7 @@ function fxUpdView(){const c=UPDST.cur;if(!c)fxUpdCur().then(()=>{if(V.sub==='up
   <p class="mut">${esc(UPDST.msg||'The app checks for updates once a day when you open it.')}</p>
   <div class="row"><button class="pri" onclick="fxUpdCheck(true)" ${UPDST.busy?'disabled':''}>${UPDST.busy?'Checking…':'🔄 Check for updates'}</button>${UPD?`<button class="pri" onclick="fxUpdRun()">⬆ Update to 1.${UPD.n}</button>`:''}</div>
   ${UPD?`<p class="mut" style="font-size:12px">Released ${esc(UPD.date)} · ${UPD.size?(UPD.size/1048576).toFixed(1)+' MB':''}. <button style="padding:3px 9px" onclick="fxUpdBackup()">💾 Back up first</button></p>`:''}
-  <details class="g"><summary>How updating works</summary><p class="mut">The app downloads the new version from this project’s GitHub page and opens Android’s install screen — Android always asks you to tap Install; no app can update itself silently. The first time, Android also asks you to allow “Install unknown apps” for Pokemon DeckMaster. Updates are signed with the same key as your current app, so your collection stays where it is.</p></details>`}
+  <details class="g"><summary>How updating works</summary><p class="mut">The app downloads the new version from this project’s GitHub page and opens Android’s install screen — Android always asks you to tap Install; no app can update itself silently. The first time, Android also asks you to allow “Install unknown apps” for PokeDeckMaster. Updates are signed with the same key as your current app, so your collection stays where it is.</p></details>`}
 async function fxWebHash(){const h=[];for(const f of ['index.html','features.js','sim.js']){const r=await fetch(f,{cache:'no-store'});if(!r.ok)throw 0;h.push(await r.text())}const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(h.join('\u0000')));return fxB64(d)}
 async function fxWebCheck(){if(isNative()||WEBUPD||!/^https?:/.test(location.protocol))return;try{const h=await fxWebHash();if(WEBH==null){WEBH=h;return}if(h!==WEBH){WEBUPD=true;render()}}catch(e){}}
 function fxUpdStart(){if(isNative()){const last=+(localStorage.getItem(FX_UPDK)||0);if(Date.now()-last>20*3600e3)setTimeout(()=>fxUpdCheck(false),4000);return}
