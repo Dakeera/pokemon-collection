@@ -140,7 +140,10 @@ async function tcgNames(q,max){const S=await tcgSetsLoad().catch(()=>null),sk=ne
 /* fuzzy: exact → contains → each longer word on its own, closest name wins */
 async function tcgFuzzy(q){let c=await tcgNamed(q);if(c)return c;
   let N=await tcgNames(q,5);
-  if(!N.length){const words=tcgNorm(q).split(' ').filter(w=>w.length>=4).sort((a,b)=>b.length-a.length);for(const w of words){N=await tcgNames(w,30);if(N.length)break}
+  /* nothing contains the text: try each longer word, then shorter starts of it ("pikachuu" → "pikachu"), at most 6 lookups */
+  if(!N.length){const words=tcgNorm(q).split(' ').filter(w=>w.length>=4).sort((a,b)=>b.length-a.length),tries=[];
+    words.forEach(w=>{tries.push(w);for(let k=w.length-1;k>=Math.max(4,Math.ceil(w.length*0.6));k--)tries.push(w.slice(0,k))});
+    for(const w of [...new Set(tries)].slice(0,6)){N=await tcgNames(w,30);if(N.length)break}
     if(N.length){const qq=tcgNorm(q);N=N.map(x=>[x,tcgDist(tcgNorm(x),qq)]).sort((a,b)=>a[1]-b[1]).map(x=>x[0])}}
   return N.length?tcgNamed(N[0]):null}
 function tcgDist(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}

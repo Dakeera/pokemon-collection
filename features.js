@@ -33,13 +33,17 @@ function aiNeedFmt(){if(dfmt(G.fmt))return true;toast('Choose your deck type fir
 const fxSlug=n=>{n=String(n||'').trim().replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'');return n?n+'-':''};
 const fxDate=ms=>{try{return new Date(ms).toLocaleDateString([],{year:'numeric',month:'short',day:'numeric'})}catch(e){return ''}};
 const fxPl=(n,w,p)=>`${n} ${n===1?w:(p||w+"s")}`;
-function fxMigrate(){if(!D)return;D.matchups=D.matchups||[];D.sims=D.sims||[];D.swaps=D.swaps||[];D.sleeves=D.sleeves||[];
+function fxMigrate(){if(!D)return;D.game=FX_GAME;D.matchups=D.matchups||[];D.sims=D.sims||[];D.swaps=D.swaps||[];D.sleeves=D.sleeves||[];
   // Matchup log: only matchups that have actually been run are listed (drops old "Template / Pending" rows).
   D.matchups.forEach(s=>{if(/MASTER MATCHUP/i.test(s.title||'')&&s.rows)s.rows=s.rows.filter((r,i)=>i===0||!(/template|pending/i.test(String(r[r.length-1]))||String(r[5]).trim()==='-'))})}
 function fxBack(){if(CAM){CAM.close();return true}if(V.view==='decks'&&V.opt!=null&&!$('#modal').classList.contains('open')&&!$('#qafull')){if(OPT.step==='confirm'){OPT.step='';render()}else fxOptClose();return true}const qf=$('#qafull');if(qf){qf.remove();return true}if(IMP.stage==='pick'&&(IMP.qa?V.view==='add':V.view==='more'&&V.sub==='import')&&!$('#modal').classList.contains('open')){if(IMP.kind==='verify'&&IMP.pi===0){fxVerStop();return true}fxQAPrev();return true}if(IMP.stage==='preview'&&!$('#modal').classList.contains('open')&&(IMP.qa?V.view==='add':V.view==='more'&&V.sub==='import')){fxImpCancel();return true}return false}
 async function fxDownload(text,name,type){const blob=new Blob([text],{type:type||'text/plain'});
   if(isNative()){try{const r=await nativeSave(blob,name,false);return toast(r.where?'Saved to '+r.where:'File shared')}catch(e){return toast('Could not save the file: '+String(e&&e.message||e).slice(0,80))}}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();toast('Saved to Downloads')}
+/* Owner rule: PokeDeckMaster and MtG DeckMaster are completely separate. Every file this app writes carries game:'ptcg'
+   (backups and device transfers through D.game, share files directly); fxOpenFile refuses anything else, and deck links use their own
+   prefix (p/P instead of MtG's c/C/j/z) so a Magic link or file can never be opened, restored or imported here. */
+const FX_GAME='ptcg';
 async function fxReadBackup(f){const buf=new Uint8Array(await f.arrayBuffer());let j;
   if(String.fromCharCode(...buf.slice(0,15))==='SQLite format 3'){const SQL=await loadSQL(),db=new SQL.Database(buf),r=db.exec("SELECT value FROM app_state WHERE key='backup_json'");db.close();j=JSON.parse(r[0].values[0][0])}
   else j=JSON.parse(new TextDecoder().decode(buf));
@@ -739,6 +743,7 @@ const fxWho=(name,uid)=>`<b>${esc(name||'(no name)')}</b>${uid?` <span class="mu
 
 /* ---------- one way in for every file: backup, share file, or someone else's backup ---------- */
 async function fxOpenFile(f,hint){if(!f)return;let j;try{j=await fxReadBackup(f)}catch(e){return toast('That file isn’t a PokeDeckMaster backup or share file')}
+  if(!j||j.game!==FX_GAME)return toast(/mtg/i.test(String(j&&j.kind||''))||(j&&j.cards&&!j.game)?'That file is from MtG DeckMaster. PokeDeckMaster only opens its own backups and share files.':'That file isn’t a PokeDeckMaster backup or share file');
   if(j.kind==='ptcg-share')return fxGotShare(j);if(j.xfer)return fxGotDevice(j);return fxGotBackup(j,f,hint)}
 async function fxRestoreAsk(j){let m=`Restore this backup? It replaces everything currently in the app (${D.cards.length} card titles, ${fxPl(D.decks.length,'deck')}).`;
   if(j.updated&&D.updated&&j.updated<D.updated-60000&&D.cards.length)m+=`\n\n⚠ This backup is OLDER than what is in the app now.\nBackup last changed: ${new Date(j.updated).toLocaleString()}\nApp last changed: ${new Date(D.updated).toLocaleString()}\nAnything you changed since then will be lost.`;
@@ -845,7 +850,7 @@ async function fxGiveApply(i,P,rec,who,nm){const d=D.decks[i],keep=['name','colo
 async function fxShareData(scope,i){const keep=['name','colors','cost','cmc','type','subtype','power','toughness','text','keywords','qty','finish','set','setName','cn','scryId','art','art2','leg','legAt','price','priceAt','verified','custom'];
   let decks=D.decks.map(d=>({name:d.name,format:d.format,commander:d.commander||'',cards:d.cards.map(e=>({name:e.name,qty:e.qty,finish:e.finish||'Normal',...(e.side>0?{side:e.side}:{})})),tokens:d.tokens||[]})),cards=D.cards;
   if(scope==='deck'){decks=[decks[i]];const s=new Set(decks[0].cards.map(e=>norm(e.name)));cards=cards.filter(c=>s.has(norm(c.name)))}
-  const body={kind:'ptcg-share',v:1,scope,uid:D.uid,name:D.owner||'Collection',updated:D.updated||Date.now(),pub:D.keys?D.keys.pub:null,cards:cards.map(c=>{const o={};keep.forEach(k=>{if(c[k]!=null)o[k]=c[k]});return o}),decks};
+  const body={kind:'ptcg-share',game:FX_GAME,v:1,scope,uid:D.uid,name:D.owner||'Collection',updated:D.updated||Date.now(),pub:D.keys?D.keys.pub:null,cards:cards.map(c=>{const o={};keep.forEach(k=>{if(c[k]!=null)o[k]=c[k]});return o}),decks};
   const im={};cards.forEach(c=>{if(c.custom&&CIMG[c.name])im[c.name]=CIMG[c.name]});if(Object.keys(im).length)body.customImgs=im;
   const txt=JSON.stringify(body),sig=await fxSign(txt);return JSON.stringify(Object.assign(JSON.parse(txt),{sig}))}
 async function fxSend(text,name){const blob=new Blob([text],{type:'application/json'});
@@ -863,14 +868,14 @@ async function fxPackDeck(d){const lines=[d.name,d.format||'',d.commander||'',D.
   if(!D.keys)await fxKeys();let txt=lines.join('\n')+'\n'+L.join('|')+(S.length?'\nside:'+S.join('|'):'');
   /* signed with this collection's key, so the receiver can check who it came from (same key as share files) */
   if(D.keys&&D.keys.pub){txt+='\nk:'+D.keys.pub.x+'.'+D.keys.pub.y;const s=await fxSign(txt);if(s)txt+='\ns:'+s}
-  const b=new TextEncoder().encode(txt);let out=b,z='C';try{if(window.CompressionStream){out=new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());z='c'}}catch(e){}
+  const b=new TextEncoder().encode(txt);let out=b,z='P';try{if(window.CompressionStream){out=new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());z='p'}}catch(e){}
   return z+fxB64(out).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 const fxUnL=x=>String(x||'').split('|').filter(Boolean).map(x=>{const m=x.match(/^(\d+)\*(.*)$/),q=m?+m[1]:1,v=m?m[2]:x;const k=v.match(/^#([^:]+):(.+)$/);return k?[q,'',k[1],k[2]]:[q,v]});
 async function fxUnpack(s){const z=s[0];
-  if(z==='c'||z==='C'){let b=fxUnB64(s.slice(1).replace(/-/g,'+').replace(/_/g,'/'));if(z==='c')b=new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  if(z==='p'||z==='P'){let b=fxUnB64(s.slice(1).replace(/-/g,'+').replace(/_/g,'/'));if(z==='p')b=new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
     const all=new TextDecoder().decode(b),t=all.split('\n'),u=t[4]||'',uid=u.length===32?u.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5'):u;
     const kl=t.find(x=>/^k:/.test(x)),sl=t.find(x=>/^s:/.test(x)),kx=kl?kl.slice(2).split('.'):null,signed=sl?all.slice(0,all.lastIndexOf('\ns:')):'';
-    return {n:t[0],f:t[1],c:t[2],o:t[3],u:uid,pub:kx&&kx.length===2?{kty:'EC',crv:'P-256',x:kx[0],y:kx[1],ext:true}:null,sig:sl?sl.slice(2):'',signed,l:fxUnL(t[5]),ls:fxUnL((t.find(x=>/^side:/.test(x))||'').slice(5))}}let b=fxUnB64(s.slice(1).replace(/-/g,'+').replace(/_/g,'/'));if(z==='z')b=new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());return JSON.parse(new TextDecoder().decode(b))}
+    return {n:t[0],f:t[1],c:t[2],o:t[3],u:uid,pub:kx&&kx.length===2?{kty:'EC',crv:'P-256',x:kx[0],y:kx[1],ext:true}:null,sig:sl?sl.slice(2):'',signed,l:fxUnL(t[5]),ls:fxUnL((t.find(x=>/^side:/.test(x))||'').slice(5))}}return null}
 /* Deck links: a TinyURL short link (needs internet). Offline, the app offers an app-only link that carries the compact deck code itself. */
 /* “Nick's Collection - Rakdos Aggro” — a deck's name with its owner, for sharing and for other people's decks */
 const fxDeckTitle=(d,owner)=>{const o=owner!=null?owner:(RO?(RO.given||RO.name):D.owner)||'';return o?`${o} - ${d.name}`:d.name};
@@ -912,7 +917,7 @@ async function fxDeckTextCopy(i){const t=fxDeckText(D.decks[i]);try{await naviga
 function fxCardObj(c,src,n,fin){const f=c.card_faces?.[0]||c,L={W:'White',U:'Blue',B:'Black',R:'Red',G:'Green'},ci=(c.color_identity||[]).map(x=>L[x]).join('/'),tl=c.type_line||f.type_line||'';
   return {name:c.name,source:src,colors:ci||(/Land/.test(tl)?'Land':'Colorless'),cost:c.mana_cost||f.mana_cost||'None',cmc:String(c.cmc??0),type:catOf(c),subtype:(tl.split(' — ')[1]||'None'),power:f.power||'None',toughness:f.toughness||'None',
     text:c.oracle_text||f.oracle_text||'',keywords:(c.keywords||[]).join(', ')||'None',legal:c.legalities?.commander==='banned'?'Restricted: Banned in Commander':'None (Sanctioned Legal)',qty:n,finish:fin||'Normal',status:'Added in app'}}
-async function fxOpenLink(text){const m=String(text||'').match(/[#?&]d=([A-Za-z0-9_\-]+)/);if(!m){const sh=String(text||'').match(/https?:\/\/(?:www\.)?(?:tinyurl\.com|is\.gd)\/[A-Za-z0-9_\-]+/i);if(sh)return fxOpenShort(sh[0]);return toast('That doesn’t look like a deck link')}let o;try{o=await fxUnpack(m[1]);if(!o||!Array.isArray(o.l)||!o.n)throw 0}catch(e){return toast('That deck link is damaged or incomplete')}
+async function fxOpenLink(text){const m=String(text||'').match(/[#?&]d=([A-Za-z0-9_\-]+)/);if(m&&(!/^[pP]/.test(m[1])||/mtg-collection/i.test(String(text))))return toast('That deck link is from MtG DeckMaster. PokeDeckMaster only opens its own deck links.');if(!m){const sh=String(text||'').match(/https?:\/\/(?:www\.)?(?:tinyurl\.com|is\.gd)\/[A-Za-z0-9_\-]+/i);if(sh)return fxOpenShort(sh[0]);return toast('That doesn’t look like a deck link')}let o;try{o=await fxUnpack(m[1]);if(!o||!Array.isArray(o.l)||!o.n)throw 0}catch(e){return toast('That deck link is damaged or incomplete')}
   const n=sum(o.l,x=>+x[0]||0);fxAsk('A deck was shared with you',`<div class="sec"><b>${esc((o.o?o.o+' - ':'')+o.n)}</b> <span class="mut">· ${esc(o.f||'')} · ${fxPl(n,'card')}</span><br>from ${fxWho(o.o||'someone',o.u)}</div><p class="mut">Links aren’t signed, so the sender can’t be verified. The deck is view-only until you copy it to your own decks.</p>`,[{t:'👁 View the deck',cls:'pri',fn:()=>fxLinkImport(o)},{t:'Cancel'}])}
 async function fxLinkImport(o){toast('Looking the cards up…');const it=side=>([q,nm,st,cn])=>({name:String(nm||''),qty:+q||1,set:st||'',num:cn||'',sid:'',side}),items=[...o.l.map(it(false)),...(o.ls||[]).map(it(true))],need=[];
   items.forEach(x=>{const c=x.name&&findCard(x.name);if(c)x.own=c;else need.push(x)});try{if(need.length)await fxResolve(need)}catch(e){return toast('Couldn’t reach Scryfall to look the cards up — check your internet connection')}
