@@ -319,7 +319,7 @@ function legalBox(c){if(!isReal(c)||!findCard(c.name))return '';const L=c.leg;
   const row=(k,n)=>`<div class="kv"><span>${n}</span><b style="color:${L[k]==='l'?'#4cd07d':'var(--mut)'}">${L[k]==='l'?'✓ Legal':'Not legal'}</b></div>`;
   return `<div class="sec"><h4>Format legality</h4>${row('standard','Standard')}${row('expanded','Expanded')}${c.reg?`<div class="kv"><span>Regulation mark</span><b>${esc(c.reg)}</b></div>`:''}<p class="mut" style="margin:8px 0 0;font-size:12px">${fxGrp(c)==='Pokémon'?'For a Pokémon, legality follows the printing you own (its regulation mark, the letter at the bottom left of the card). ':'Trainers and Energy are legal when any printing with the same name and text is legal. '}From TCGdex. Checked ${esc(c.legAt||'')}.</p></div>`}
 /* ---------- shell ---------- */
-const NAV=[['collection','icons/nav-collection.png','Collection'],['decks','icons/nav-decks.svg','Decks'],['add','icons/nav-add.svg','Add card'],['ai','icons/nav-generate-orb.svg','Deck Generator'],['more','icons/nav-more.svg','More']];
+const NAV=[['collection','icons/nav-collection.svg','Collection'],['decks','icons/nav-decks.svg','Decks'],['add','icons/nav-add.svg','Add card'],['ai','icons/nav-generate-orb.svg','Deck Generator'],['more','icons/nav-more.svg','More']];
 function render(){
   if(V.view==='ai'&&typeof fxGenKeep==='function')fxGenKeep();
   document.body.classList.toggle('ro',!!RO);

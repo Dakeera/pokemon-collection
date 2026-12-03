@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48"><defs>
-<radialGradient id="gR" cx=".35" cy=".3"><stop offset="0" stop-color="#ffb08f"/><stop offset="1" stop-color="#c8341f"/></radialGradient>
-<linearGradient id="back" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7a5230"/><stop offset="1" stop-color="#3b2614"/></linearGradient>
-<linearGradient id="vio" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a98bff"/><stop offset="1" stop-color="#5a3fc0"/></linearGradient>
-<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe58a"/><stop offset="1" stop-color="#c99a1d"/></linearGradient>
-</defs><ellipse cx="24" cy="42" rx="13" ry="3.5" fill="#3b2614"/><path d="M14 41 Q24 34 34 41" fill="#7a5230"/><circle cx="24" cy="22" r="15" fill="url(#vio)" stroke="#d6c7ff" stroke-width="1.5"/><path d="M18 16 Q22 12 27 14" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".8"/><path d="M24 17 L25.6 21 L30 22 L25.6 23 L24 27 L22.4 23 L18 22 L22.4 21 Z" fill="url(#gold)"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="48" height="48"><defs><radialGradient id="gw"><stop offset="0" stop-color="#7dffb0" stop-opacity=".6"/><stop offset="1" stop-color="#7dffb0" stop-opacity="0"/></radialGradient><linearGradient id="s1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c8ffd9"/><stop offset="1" stop-color="#21a35a"/></linearGradient></defs>
+<circle cx="50" cy="52" r="46" fill="url(#gw)"/>
+<path d="M50 10 L72 34 L66 80 L50 92 L34 80 L28 34Z" fill="url(#s1)" stroke="#0c3d22" stroke-width="3" stroke-linejoin="round"/>
+<path d="M50 10 L50 92 M28 34 L50 48 L72 34 M34 80 L50 48 L66 80" stroke="#0c3d22" stroke-width="1.6" opacity=".5" fill="none"/>
+<path d="M50 30 Q51.5 41 60 43 Q51.5 45 50 56 Q48.5 45 40 43 Q48.5 41 50 30Z" fill="#fff"/>
+<path d="M82 14 Q83 21 89 22 Q83 23 82 30 Q81 23 75 22 Q81 21 82 14Z" fill="#f1c40f"/><path d="M16 70 Q17 75 21 76 Q17 77 16 82 Q15 77 11 76 Q15 75 16 70Z" fill="#f1c40f"/></svg>
