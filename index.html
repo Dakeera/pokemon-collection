@@ -935,13 +935,14 @@ function mkAIDeck(){
 
 /* ---------- more ---------- */
 function vMore(m){
-  const tabs=[['me','My profile'],['sets','Set completion'],['log','Acquisitions'],['swaps','Swap log'],['import','Bulk import'],['imphist','Import history'],['others','Other collections'],['formats','Formats'],['sleeves','Sleeves'],['srcs','“Pulled from” names'],['check','Data check'+((D.flags||[]).length?' ('+D.flags.length+')':'')],['edits','Edit log'],['backup','Backup'],...(isNative()?[['updates','App updates']]:[])];
+  const tabs=[['me','My profile'],['sets','Set completion'],['log','Acquisitions'],['swaps','Swap log'],['import','Bulk import'],['imphist','Import history'],['others','Other collections'],['formats','Formats'],['sleeves','Sleeves'],['srcs','“Pulled from” names'],['check','Data check'+((D.flags||[]).length?' ('+D.flags.length+')':'')],['edits','Edit log'],['backup','Backup'],...(isNative()?[['updates','App updates']]:[['apk','Get the Android app']])];
   let body='';
   if(V.sub==='log')body=D.acq.length?tbl(['Date','Card','Set','Finish','Qty','Pulled from','Price','Notes'],[...D.acq].reverse().map(a=>[a.date,{h:cl(a.name)},String(a.set||'').toUpperCase()+' '+(a.cn||''),a.finish,a.qty,a.source,a.price,a.notes])):'<p class="mut">Cards you add with this app are logged here.</p>';
   if(V.sub==='swaps')body=tbl(['Deck','Section','Card','From / To','Qty','Date','Notes','Status'],D.swaps.map(s=>(r=>(r[2]={h:cl(r[2])},r))([s.deck,s.section.replace(/^Section \w+:\s*/,''),...s.row].map(noEmoji))));
   if(V.sub==='me')body=fxProfileView();
   if(V.sub==='srcs')body=fxSrcMgrView();
   if(V.sub==='updates')body=fxUpdView();
+  if(V.sub==='apk')body=fxApkView();
   if(V.sub==='import')body=fxImportView();
   if(V.sub==='imphist')body=fxImpHistPage();
   if(V.sub==='others')body=fxOthersView();
@@ -957,7 +958,7 @@ function vMore(m){
   <div class="row"><button onclick="fxOpenBkFolder()">📂 Open my backups folder</button></div>
   <div class="row"><label class="btn">⬆ Restore from a backup file<input type="file" accept=".json,.sqlite,.db,application/json,application/octet-stream" hidden onchange="importData(this.files[0])"></label></div><button class="danger" onclick="resetData()">Erase everything on this device</button>${autoBox()}<p class="mut" id="ver" style="margin-top:18px"></p>`;
   /* More menu in groups; once a page is open the groups fold into one row so the page starts near the top */
-  const T=Object.fromEntries(tabs),GR=[['My stuff',['me','sets','backup','sleeves',...(isNative()?['updates']:[])]],['Tools',['import','imphist','srcs','check','formats']],['History',['log','swaps','edits']],['Other people',['others']]];
+  const T=Object.fromEntries(tabs),GR=[['My stuff',['me','sets','backup','sleeves',...(isNative()?['updates']:['apk'])]],['Tools',['import','imphist','srcs','check','formats']],['History',['log','swaps','edits']],['Other people',['others']]];
   const btn=k=>T[k]?`<button class="${V.sub===k?'on':''}" onclick="V.sub='${k}';render();scrollTo(0,0)">${T[k]}</button>`:'';
   m.innerHTML=`<h2>More</h2>${V.sub&&T[V.sub]?`<div class="row" style="align-items:center;margin-bottom:6px"><button onclick="V.sub='';render();scrollTo(0,0)" style="flex:0 0 auto">‹ All options</button><b style="flex:1;font-size:17px">${T[V.sub]}</b></div>`:GR.map(([g,ks])=>`<div class="mgrp"><h4>${g}</h4><div class="chips">${ks.map(btn).join('')}</div></div>`).join('')}${body}`;
   if(V.sub==='backup'){checkPersist();autoRefresh();appVersion()}

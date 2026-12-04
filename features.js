@@ -591,7 +591,7 @@ function fxWelcome(){if(D.uid||D.cards.length||D.decks.length||V.noWelcome)retur
   <p class="mut">Track your Pokémon cards and decks. Everything stays on this device — there is no account and no login.</p>
   <div class="f" style="text-align:left"><label>Name your collection</label><input id="wname" maxlength="40" placeholder="e.g. Nick’s collection"></div><br><button class="pri big" style="width:100%" onclick="fxStart()">Start my collection</button>
   <p class="mut" style="margin:18px 0 6px">Already have one?</p><label class="btn big" style="display:block">⬆ Restore my backup<input type="file" accept=".json,.sqlite,.db,application/json,application/octet-stream" hidden onchange="fxOpenFile(this.files[0],'restore');this.value=''"></label>
-  <p><button style="background:none;border:0;text-decoration:underline;color:var(--mut)" onclick="V.noWelcome=1;render()">Just look around</button></p>
+  <p><button style="background:none;border:0;text-decoration:underline;color:var(--mut)" onclick="V.noWelcome=1;render()">Just look around</button></p>${isNative()?'':`<p class="mut" style="font-size:13px">📱 On Android? <a href="${FX_APKPAGE}" target="_blank" rel="noopener">Get the Android app</a></p>`}
   <p class="mut" style="font-size:12px">Your collection gets its own permanent ID. You can rename the collection any time; the ID stays the same and comes back whenever you restore a backup.</p></div>`;return true}
 function fxStart(){fxIdentity(($('#wname').value||'').trim()||'My collection');persist();render();toast('Collection created')}
 async function fxRename(v){const n=String(v||'').trim();if(n===(D.owner||''))return;if(!(await ask(`Rename your collection to “${n}”?\n\nYour ID stays the same.`)))return render();D.owner=n;save();toast('Collection name saved — your ID stays the same')}
@@ -1803,6 +1803,20 @@ async function fxUpdInstall(){const P=fxUpdP(),ov=$('#updov');if(!P||!ov)return;
     b.innerHTML='<button onclick="fxUpdP().openInstallSettings()">Open settings</button><button class="pri" onclick="fxUpdInstall()">Install</button><button onclick="this.closest(\'#updov\').remove()">Cancel</button>';return}
   x.innerHTML='Android’s install screen is open — tap <b>Install</b> (or <b>Update</b>). The app restarts on the new version with your collection kept.<br><br>If nothing appeared, tap Install again.';
   b.innerHTML='<button class="pri" onclick="fxUpdInstall()">Install</button><button onclick="this.closest(\'#updov\').remove()">Close</button>'}
+/* Web version only (owner request): More → Get the Android app links straight to the newest APK on GitHub Releases (looked up once per session; falls back to the Releases page). */
+const FX_APKPAGE='https://github.com/Dakeera/pokemon-collection/releases/latest';let APKREL=null;
+async function fxApkLoad(){if(APKREL)return;APKREL={busy:1};try{const r=await fetch(FX_REL,{headers:{Accept:'application/vnd.github+json'},cache:'no-store'});if(!r.ok)throw 0;
+  const top=(await r.json()).filter(x=>!x.draft&&!x.prerelease&&/^android-v1\.\d+$/.test(x.tag_name)).sort((a,b)=>+b.tag_name.split('.')[1]-+a.tag_name.split('.')[1])[0],a=top&&(top.assets||[]).find(a=>/\.apk$/i.test(a.name));
+  APKREL=a?{v:'1.'+top.tag_name.split('.')[1],url:a.browser_download_url,size:a.size,date:(top.published_at||'').slice(0,10)}:{fail:1}}catch(e){APKREL={fail:1}}if(V.sub==='apk')render()}
+function fxApkView(){if(!APKREL)setTimeout(fxApkLoad,0);const R=APKREL||{busy:1};
+  const btn=R.url?`<a class="btn pri big" style="display:block;text-align:center" href="${esc(R.url)}" rel="noopener">⬇ Download PokeDeckMaster ${esc(R.v)} for Android</a><p class="mut" style="font-size:12px">Released ${esc(R.date)}${R.size?' · '+(R.size/1048576).toFixed(1)+' MB':''}</p>`
+    :R.busy?`<p class="mut">Finding the newest version…</p>`:`<a class="btn pri big" style="display:block;text-align:center" href="${FX_APKPAGE}" target="_blank" rel="noopener">⬇ Open the download page</a><p class="mut" style="font-size:12px">Couldn’t look up the newest file just now — the page lists it under “Assets” (the .apk file).</p>`;
+  return `<div class="sec"><p>The Android app works like this website, and can also make automatic backups to a folder on your phone, use the camera better and update itself.</p>${btn}</div>
+  <details class="g" open><summary>How to install it</summary><ol class="mut" style="padding-left:20px;margin:6px 0">
+  <li>Open this page on your Android phone and tap Download.</li><li>Open the downloaded file. Android asks you to allow “Install unknown apps” for your browser the first time — allow it, then tap Install.</li>
+  <li>The app starts empty. To bring this collection over, make a backup here first (More → Backup), then restore it in the app (More → Backup → Restore).</li></ol>
+  <p class="mut" style="font-size:12px">iPhone: there is no iPhone app — keep using this website (you can add it to your Home Screen from the Share menu).</p>
+  <p class="mut" style="font-size:12px"><a href="${FX_APKPAGE}" target="_blank" rel="noopener">All versions on GitHub ↗</a></p></details>`}
 function fxUpdView(){const c=UPDST.cur;if(!c)fxUpdCur().then(()=>{if(V.sub==='updates')render()});const last=+(localStorage.getItem(FX_UPDK)||0);
   return `<div class="sec"><div class="kv"><span>Installed version</span><b>${c?esc(c.v):'…'}</b></div><div class="kv"><span>Last checked</span><b>${last?esc(new Date(last).toLocaleString()):'never'}</b></div></div>
   <p class="mut">${esc(UPDST.msg||'The app checks for updates once a day when you open it.')}</p>
